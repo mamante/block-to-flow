@@ -125,11 +125,13 @@ The repository contains the static HTML, CSS, and JavaScript used to deliver the
 | File | Purpose |
 | --- | --- |
 | `index.html` | Project import, flowchart workspace, controls, and inspector |
-| `style.css` | Shared interface and diagram styling |
+| `style.css` | Shared green-themed interface and diagram styling |
 | `engine.js` | VEXcode project parsing, block interpretation, complete-program flowchart generation, and layout |
 | `app.js` | File selection, diagram rendering, editing, navigation, and image export |
 | `pptx.js` / `pptx-base.js` | Browser-based native PowerPoint presentation generation |
 | `tests/engine.test.cjs` | Automated engine and presentation export checks |
+
+The Block to Flow icon is maintained in the shared [Web Assets repository](https://github.com/mamante/web-assets/tree/main/block-to-flow). The header icon and favicons use these shared static assets; the conversion and export engine does not depend on them.
 
 The built-in samples are synthetic examples. Uploaded project files are not included in the repository. Protected instructional documents, classroom assignment submissions, and student records should remain outside the public repository.
 
