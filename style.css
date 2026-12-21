@@ -43,3 +43,18 @@ dialog{border:1px solid #d4e0e8;border-radius:15px;padding:23px;width:min(520px,
 .quality-list dd.review{color:#9a6014}
 
 #legendReturn.no-red .legend-line.loop{border-top-color:#222222}
+
+/* The legend and inspector symbol samples follow the two independent palette controls. */
+.legend-shape.connector,.legend-shape.unknown{background:#fff;border-color:#111}
+.legend-shape.preparation{background:#111}
+.legend-line.listener{border-top-color:#222}
+.color-coded-shapes .legend-shape.terminator{background:#e3f3eb;border-color:#389468}
+.color-coded-shapes .legend-shape.process{background:#e5effd;border-color:#6689b8}
+.color-coded-shapes .legend-shape.decision{background:#fff1d6;border-color:#c28a24}
+.color-coded-shapes .legend-shape.io{background:#eee9fc;border-color:#8c70cd}
+.color-coded-shapes .legend-shape.function{background:#e5ecff;border-color:#697dba;box-shadow:inset 3px 0 #e5ecff,inset 4px 0 #697dba,inset -3px 0 #e5ecff,inset -4px 0 #697dba}
+.color-coded-shapes .legend-shape.preparation{background:#56838a}
+.color-coded-shapes .legend-shape.preparation::after{background:#e6f2f3}
+.color-coded-shapes .legend-shape.connector{background:#fff;border-color:#52677b}
+.color-coded-shapes .legend-shape.unknown{background:#ffe6e1;border-color:#ca6557}
+.color-coded-shapes .legend-line.listener,.color-coded-shapes #legendReturn.no-red .legend-line.loop{border-top-color:#52677b}

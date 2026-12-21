@@ -5,7 +5,7 @@ const repo=path.join(__dirname,'..'),html=fs.readFileSync(path.join(repo,'index.
 const staticIds=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
 const ids=new Map();
 class El{
- constructor(id){this.id=id;this.hidden=false;this.checked=['mono','screen','redLoops','showGrid'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};const classes=new Set();this.classList={add(k){classes.add(k)},remove(k){classes.delete(k)},contains(k){return classes.has(k)},toggle(k,force){const on=force===undefined?!classes.has(k):!!force;if(on)classes.add(k);else classes.delete(k);return on}};this.open=false}
+ constructor(id){this.id=id;this.hidden=false;this.checked=['screen','redLoops','showGrid'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};const classes=new Set();this.classList={add(k){classes.add(k)},remove(k){classes.delete(k)},contains(k){return classes.has(k)},toggle(k,force){const on=force===undefined?!classes.has(k):!!force;if(on)classes.add(k);else classes.delete(k);return on}};this.open=false}
  setAttribute(k,v){this.attrs[k]=v} addEventListener(){} replaceChildren(...v){this.children=v}
  set innerHTML(x){this._html=x;for(const m of x.matchAll(/\bid="([^"]+)"/g))if(!ids.has(m[1]))ids.set(m[1],new El(m[1]))}
  get innerHTML(){return this._html||''}
@@ -20,7 +20,7 @@ const mockB={...B,readVr:text=>{const d=JSON.parse(text);return d.workspace?B.pa
 eval(fs.readFileSync(path.join(repo,'pptx-base.js'),'utf8').replace('window.PPTX_BASE','global.PPTX_BASE'));
 const P=require('../pptx.js');
 const slideXml=g=>{
- const b=Buffer.from(P.build([g],{mono:ids.get('mono').checked}));
+ const b=Buffer.from(P.build([g],{mono:!ids.get('colorShapes').checked}));
  for(let i=0;b.readUInt32LE(i)===0x04034b50;){
   const size=b.readUInt32LE(i+18),nameLen=b.readUInt16LE(i+26),extra=b.readUInt16LE(i+28),begin=i+30+nameLen+extra;
   if(b.toString('utf8',i+30,i+30+nameLen)==='ppt/slides/slide1.xml')return b.toString('utf8',begin,begin+size);
@@ -41,6 +41,9 @@ const verifyLoopFill=(g,enabled,mono)=>{
  const weights=[...ppt.matchAll(/<p:cxnSp>[\s\S]*?<a:ln w="(\d+)"/g)].map(m=>m[1]);
  assert(weights.length>0);
  assert.equal(new Set(weights).size,1,'editable loop connectors use ordinary line weight');
+ assert.equal(doc.body.classList.contains('color-coded-shapes'),!mono);
+ assert.equal(ids.get('colorShapes').checked,!mono);
+ if(!enabled){for(const markup of [svg,exported]){assert(!markup.includes('#d8252e'));assert(!markup.includes('#fde8e9'));}assert(!ppt.includes('val="d8252e"'));assert(!ppt.includes('val="fde8e9"'));}
  if(enabled){
   const expected=g.edges.filter(e=>e.style==='loop'&&!e.unreachable);
   const red=[...ppt.matchAll(/<p:cxnSp>[\s\S]*?<\/p:cxnSp>/g)].map(x=>x[0]).filter(x=>x.includes('val="d8252e"'));
@@ -50,10 +53,10 @@ const verifyLoopFill=(g,enabled,mono)=>{
 
 
  for(const [i,n] of g.nodes.entries()){
-  if(n.kind!=='decision')continue;
-  const highlighted=enabled&&!n.unreachable&&['loop','python-loop'].includes(n.variant);
-  const expected=highlighted?'#fde8e9':n.unreachable||mono?'#ffffff':'#fff1d6';
-  const stroke=highlighted?'#d8252e':n.unreachable?'#777777':mono?'#111111':'#c28a24';
+  const highlighted=enabled&&!n.unreachable&&n.kind==='decision'&&['loop','python-loop'].includes(n.variant);
+  const base=E.palette(n.kind,false);
+  const expected=highlighted?'#fde8e9':n.unreachable||mono?'#ffffff':base.fill;
+  const stroke=highlighted?'#d8252e':n.unreachable?'#777777':mono?'#111111':base.stroke;
   for(const markup of [svg,exported]){
    const shape=markup.split('data-node="'+n.id+'"')[1].split('</g>')[0];
    assert(shape.includes('fill="'+expected+'" stroke="'+stroke+'"'),n.label+' canvas and exported SVG palette');
@@ -66,6 +69,8 @@ const oldRead=E.read;E.read=text=>{const d=JSON.parse(text);return E.parseWorksp
 const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,DiagramQuality:Q,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(repo,'app.js'),'utf8'),ctx);
 assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');
+assert(!ids.get('colorShapes').checked&&ids.get('redLoops').checked);
+assert(!doc.body.classList.contains('color-coded-shapes'));
 // The grid is an independent presentation option, not part of graph geometry or exports.
 const grid=ids.get('showGrid'),surface=ids.get('drawing');
 assert(grid.checked&&surface.classList.contains('show-grid'));
@@ -156,14 +161,15 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
    assert.equal(ids.get('chart').innerHTML.includes('>Loop back</text>'),returns.length>0,key+' labels with monochrome loop arrows');
    assert(g.edges.every(e=>e.highlight===false));
    verifyLoopFill(g,false,true);assert(ids.get('legendRepeat').hidden);
-   ids.get('mono').checked=false;ids.get('mono').onchange();verifyLoopFill(g,false,false);
+   ids.get('colorShapes').checked=true;ids.get('colorShapes').onchange();verifyLoopFill(g,false,false);
    ids.get('redLoops').checked=true;ids.get('redLoops').onchange();verifyLoopFill(g,true,false);
-   ids.get('mono').checked=true;ids.get('mono').onchange();ids.get('redLoops').checked=false;ids.get('redLoops').onchange();
+   ids.get('colorShapes').checked=false;ids.get('colorShapes').onchange();ids.get('redLoops').checked=false;ids.get('redLoops').onchange();
    ids.get('loopLabels').checked=false;ids.get('loopLabels').onchange();
    assert(!ids.get('chart').innerHTML.includes('>Loop back</text>'));
    assert.equal(JSON.stringify(g.nodes),original.replace(/"highlight":true/g,'"highlight":false'),key+' positions and labels preserved');
    assert.equal(JSON.stringify(g.edges.map(e=>[e.points,e.label,e.style,e.arrow])),flow,key+' execution semantics preserved');
    ids.get('redLoops').checked=true;ids.get('redLoops').onchange();
+   verifyLoopFill(g,true,true);
    checked++;
   }}
  }
@@ -171,6 +177,6 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
  ids.get('layoutCheck').onclick();assert(ids.get('modal').open);assert(ids.get('modalContent').innerHTML.includes('Overlapping shapes'));
  ids.get('rerouteNow').onclick();assert(ids.get('modalContent').innerHTML.includes('Connector crossings'));ids.get('modal').close();
  ids.get('redLoops').checked=false;ids.get('redLoops').onchange();assert(vm.runInContext('graph().edges.every(e=>e.highlight===false)',ctx));
- console.log('UI smoke: 14 examples in both styles, four import modes, Python paste, layout checks, view options, loop fills in canvas and exports, and error handling passed.');
+ console.log('UI smoke: 14 examples in both styles, four import modes, Python paste, layout checks, view options, all four color combinations in canvas and exports, and error handling passed.');
  E.read=oldRead;
 })().catch(e=>{console.error(e);process.exitCode=1});

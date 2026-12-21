@@ -30,6 +30,7 @@ Plain Python copied from VEXcode can also be pasted into the Python input. Uploa
 - **One complete diagram:** Inspect the full program on a single canvas, with compact automatic placement and orthogonal connectors.
 - **Standard flowchart symbols:** Capsule-shaped start/end terminators, process rectangles, decision diamonds, input/output parallelograms, and predefined-process shapes. Technical view also supports preparation shapes and optional matching on-page connectors.
 - **Classroom and Technical views:** Choose a simplified educational representation or a more detailed view with individual supported commands and conceptual iteration steps.
+- **Color-code shapes:** Off by default for black-and-white symbols; turn it on to distinguish symbol types with color. It is independent of loop highlighting. Turn both color options off for a fully monochrome diagram.
 - **Loop highlighting:** Red return arrows have the same thin line weight as ordinary connectors. Loop decision diamonds use a pale red fill and red outline. Turn **Highlight loops in red** off to return to the regular symbol palette, or independently enable **Label loop-back arrows**.
 - **Branch labels:** TRUE/FALSE or Yes/No labels identify decision outcomes; known unreachable paths use dashed gray styling.
 - **Editable workspace:** Drag shapes, edit their labels, inspect source and conversion notes, zoom, fit the diagram, and expand the canvas. Toggle **Show grid** to switch between a light slate square grid and plain white; the grid is an editing aid and is never exported.
