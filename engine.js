@@ -101,6 +101,7 @@ function parseWorkspace(tree,data={}){
 const W=290,GAP=38, joinGap=32;
 // Half the shorter side gives a capsule with fully rounded ends.
 const TERMINAL_ROUNDING=.5;
+const LOOP_LABEL="Loop back";
 function wrap(text,max=32){const lines=[];for(const p of String(text).split('\n')){let line='';for(let w of p.split(/\s+/)){while(w.length>max){if(line){lines.push(line);line=''}lines.push(w.slice(0,max));w=w.slice(max)}if(!w)continue;if(line&&line.length+w.length+1>max){lines.push(line);line=w}else line+=(line?' ':'')+w}lines.push(line)}return lines}
 // Shared, conservative text metrics for native shapes and SVG. These are not
 // font rasterization; they allow predictable fitting without external fonts.
@@ -406,7 +407,12 @@ function palette(kind,mono=false){
  return ({terminal:{fill:'#e3f3eb',stroke:'#389468',text:'#174e34'},decision:{fill:'#fff1d6',stroke:'#c28a24',text:'#6c460b'},io:{fill:'#eee9fc',stroke:'#8c70cd',text:'#4b387b'},function:{fill:'#e5ecff',stroke:'#697dba',text:'#334c82'},preparation:{fill:'#e6f2f3',stroke:'#56838a',text:'#244b51'},connector:{fill:'#ffffff',stroke:'#52677b',text:'#223e64'},unknown:{fill:'#ffe6e1',stroke:'#ca6557',text:'#8a362f'}})[kind]||{fill:'#e5effd',stroke:'#6689b8',text:'#223e64'};
 }
 function labelPos(g,e){if(e.labelPosition)return e.labelPosition;let p=points(g,e);if(p.length<2)return p[0];const a=p[0],b=p[1];return {x:(a.x+b.x)/2+(a.x===b.x?40:0),y:(a.y+b.y)/2-9}}
+function edgeLabels(g,e){
+ const result=e.label?[{text:e.label,position:labelPos(g,e),kind:"branch"}]:[];
+ if(g.loopLabels&&e.style==="loop"&&e.loopLabelPosition)result.push({text:LOOP_LABEL,position:e.loopLabelPosition,kind:"loop"});
+ return result;
+}
 function resize(g){g.width=Math.max(g.width,...g.nodes.map(n=>n.x+n.w+40));g.height=Math.max(g.height,...g.nodes.map(n=>n.y+n.h+40));}
-const api={TERMINAL_ROUNDING,read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
+const api={TERMINAL_ROUNDING,LOOP_LABEL,edgeLabels,read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
 if(typeof module!=='undefined')module.exports=api;else root.FlowEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

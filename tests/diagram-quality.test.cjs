@@ -42,4 +42,23 @@ assert(roundRaw.includes('<a:stCxn id="2" idx="2"/>'));
 assert(roundRaw.includes('<a:endCxn id="4" idx="0"/>'));
 assert(pairRaw.includes('<a:stCxn id="5" idx="4"/>')||pairRaw.includes('<a:stCxn id="4" idx="4"/>'));
 assert(!terminalShapes.some(x=>x.includes('prst="ellipse"')));
+// Branch labels and optional loop-back labels remain separate in the graph
+// and as individually editable text shapes in PowerPoint.
+const compact=E.overview({scripts:[{title:'Main',trigger:'Start',source:'v5_events_when_started',statements:[{kind:'repeat',count:'4',label:'Repeat 4',body:[{kind:'process',label:'Move',source:'v5_motion_spin'}]}]}]},{screen:true,detail:false});
+Q.improve(compact);
+const back=compact.edges.find(e=>e.style==='loop');
+assert.equal(back.label,'No');
+assert.equal(E.edgeLabels(compact,back).length,1);
+compact.loopLabels=true;Q.placeLoopLabels(compact);
+assert.equal(Q.audit(compact).counts.loopLabelsOmitted,0);
+assert.deepEqual(E.edgeLabels(compact,back).map(l=>l.text),['No','Loop back']);
+assert.equal(back.label,'No');
+const annotated=new TextDecoder().decode(P.build([compact],{mono:true}));
+assert(annotated.includes('name="Loop back label"'));
+assert(annotated.includes('<a:t>Loop back</a:t>'));assert(annotated.includes('<a:t>No</a:t>'));
+back.highlight=false;
+const uncolored=new TextDecoder().decode(P.build([compact],{mono:true}));
+assert(uncolored.includes('<a:t>Loop back</a:t>'));
+compact.loopLabels=false;Q.placeLoopLabels(compact);
+assert(!new TextDecoder().decode(P.build([compact],{mono:true})).includes('<a:t>Loop back</a:t>'));
 console.log('Diagram quality: obstacle routing, port preservation, manual moves, layout checks, preparation shapes, merge marks, paired connectors and editable PPTX passed.');

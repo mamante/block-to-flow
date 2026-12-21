@@ -77,6 +77,23 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
      assert(!rendered.includes('<ellipse '),key+' no oval terminal');
     }else assert(rendered.includes('<ellipse '),key+' circular matching connector');
    }
+   // Loop-back annotation is opt-in and independent of the red style toggle.
+   const original=JSON.stringify(g.nodes),flow=JSON.stringify(g.edges.map(e=>[e.points,e.label,e.style,e.arrow]));
+   assert(!g.edges.some(e=>e.loopLabelPosition),key+' default label off');
+   ids.get('loopLabels').checked=true;ids.get('loopLabels').onchange();
+   const returns=g.edges.filter(e=>e.style==='loop');
+   assert.equal(g.quality.counts.loopLabelsOmitted,0,key+' loop label placement');
+   assert.equal(g.quality.counts.labelCollisions,0,key+' loop label overlaps');
+   assert.equal(g.edges.filter(e=>e.loopLabelPosition).length,returns.length,key+' loop labels for return edges');
+   assert.equal(ids.get('chart').innerHTML.includes('>Loop back</text>'),returns.length>0,key+' loop label rendered');
+   ids.get('redLoops').checked=false;ids.get('redLoops').onchange();
+   assert.equal(ids.get('chart').innerHTML.includes('>Loop back</text>'),returns.length>0,key+' labels with monochrome loop arrows');
+   assert(g.edges.every(e=>e.highlight===false));
+   ids.get('loopLabels').checked=false;ids.get('loopLabels').onchange();
+   assert(!ids.get('chart').innerHTML.includes('>Loop back</text>'));
+   assert.equal(JSON.stringify(g.nodes),original.replace(/"highlight":true/g,'"highlight":false'),key+' positions and labels preserved');
+   assert.equal(JSON.stringify(g.edges.map(e=>[e.points,e.label,e.style,e.arrow])),flow,key+' execution semantics preserved');
+   ids.get('redLoops').checked=true;ids.get('redLoops').onchange();
    checked++;
   }}
  }

@@ -27,7 +27,7 @@ The historical ANSI X3.5-1970 publication, adopted in 1973 as FIPS PUB 24, provi
 - **Matched connector circles:** an optional continuation of a long ordinary flowline, using identical letter labels. Keep loop returns, condition branches, event listeners, and procedure-reference links intact. Connector labels remain paired.
 - **Junction marker:** a small solid dot identifies an actual reconvergence; an unrelated line crossing does not represent a branch or shared execution. Do not use a data-merge symbol for a reconverging control-flow path.
 
-The purpose of color is emphasis, not a separate symbol language. Red loop-return paths are the default classroom convention and may be turned off. Technical view uses open arrowheads; the normal classroom view uses filled arrowheads for legibility. Historical proportions, arrow styles and full specialist symbol sets are not enforced.
+The purpose of color is emphasis, not a separate symbol language. Red loop-return paths are the default classroom convention and may be turned off. Optional Loop back text identifies the return path independently of color; keep it separate from the decision outcome label (for example, No). Place it beside a leg of the return arrow without covering a shape, line or another label. If no clear position is available, omit the optional annotation and flag it in the layout check. Technical view uses open arrowheads; the normal classroom view uses filled arrowheads for legibility. Historical proportions, arrow styles and full specialist symbol sets are not enforced.
 
 ## App Inventor application tree
 

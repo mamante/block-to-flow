@@ -100,7 +100,7 @@ function route(g,e,rs,segments,{tryCross=false}={}){
   if(sc<score){best=ps;score=sc;bestCross=c}
  }
  if(!best||originalOK&&(bestCross>=oldCross||length(best)>length(original)*1.7+120))return false;
- e.points=[{...first},...best.slice(1,-1),{...last}];delete e.labelPosition;return true;
+ e.points=[{...first},...best.slice(1,-1),{...last}];delete e.labelPosition;delete e.loopLabelPosition;return true;
 }
 const labelWidth=s=>Math.max(38,String(s).length*8+12);
 const labelBox=(s,p)=>({l:p.x-labelWidth(s)/2,r:p.x+labelWidth(s)/2,t:p.y-12,b:p.y+7});
@@ -122,6 +122,31 @@ function labels(g,rs){
   const free=candidates.find(p=>{const r=labelBox(e.label,p);return r.l>=0&&r.t>=0&&r.r<=g.width&&r.b<=g.height&&![...rs,...taken].some(x=>overlap(x,r))&&(!scanLines||!pathSegments.some((ss,j)=>j!==index&&ss.some(([a,b])=>hits(a,b,r))))});
   e.labelPosition=free||candidates[0]||E.labelPos(g,e);taken.push(labelBox(e.label,e.labelPosition));
  }
+}
+// Optional explanatory text is a second label, never a replacement for
+// TRUE/FALSE, Yes/No, or other source-level branch labels.
+function placeLoopLabels(g){
+ for(const e of g.edges)delete e.loopLabelPosition;
+ if(!g.loopLabels)return g;
+ const rs=g.nodes.map(n=>rect(n)),taken=g.edges.filter(e=>e.label).map(e=>labelBox(e.label,E.labelPos(g,e)));
+ const all=g.edges.flatMap(e=>legs(E.points(g,e)));
+ const text=E.LOOP_LABEL,w=labelWidth(text);
+ for(const e of g.edges){
+  if(e.style!=="loop")continue;
+  const segments=legs(E.points(g,e)).filter(([a,b])=>ortho(a,b)&&dist(a,b)>=24).sort((a,b)=>dist(...b)-dist(...a));
+  const candidates=[];
+  // Prefer long leg midpoints and locate the text next to, not on, the arrow.
+  for(const [a,b] of segments.slice(0,12)){
+   for(const f of [.5,.35,.65,.2,.8]){
+    const p=pt(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f);
+    if(Math.abs(a.y-b.y)<eps)candidates.push(pt(p.x,p.y+18),pt(p.x,p.y-12));
+    else candidates.push(pt(p.x+w/2+8,p.y+3),pt(p.x-w/2-8,p.y+3));
+   }
+  }
+  const free=candidates.find(p=>{const r=labelBox(text,p);return r.l>=0&&r.t>=0&&r.r<=g.width&&r.b<=g.height&&![...rs,...taken].some(x=>overlap(x,r))&&!all.some(([a,b])=>hits(a,b,r))});
+  if(free){e.loopLabelPosition=free;taken.push(labelBox(text,free));}
+ }
+ return g;
 }
 function junctions(g){
  const m=new Map();const key=p=>Math.round(p.x*100)/100+':'+Math.round(p.y*100)/100;
@@ -157,7 +182,7 @@ function pairs(g){
 }
 function audit(g){
  const rs=g.nodes.map(n=>rect(n)),nodes=g.nodes,edges=g.edges,paths=edges.map(e=>E.points(g,e)),issues=[];
- const counts={overlaps:0,obstructions:0,diagonals:0,labelCollisions:0,unlabeled:0,disconnected:0,text:0,outOfBounds:0,crossings:0};
+ const counts={overlaps:0,obstructions:0,diagonals:0,labelCollisions:0,loopLabelsOmitted:0,unlabeled:0,disconnected:0,text:0,outOfBounds:0,crossings:0};
  const roots=new Set((g.groups||[]).map(x=>x.start)),incoming=new Set(edges.map(e=>e.points.at(-1)?.node).filter(Boolean));
  const issue=(key,label)=>{counts[key]++;if(issues.length<18)issues.push(label)};
  for(let i=0;i<nodes.length;i++){
@@ -177,7 +202,8 @@ function audit(g){
   const e=edges[i],ps=paths[i],ss=legs(ps);if(ss.some(([a,b])=>!clear(a,b,rs)))issue('obstructions','Connector crosses a shape near '+(nodes.find(n=>n.id===e.points[0]?.node)?.label||'a junction'));
   if(ss.some(([a,b])=>!ortho(a,b)))issue('diagonals','Connector has a diagonal segment.');
   if(ps.some(p=>p.x<-.01||p.y<-.01||p.x>g.width+.01||p.y>g.height+.01))issue('outOfBounds','Connector extends outside canvas.');
-  if(e.label){const r=labelBox(e.label,E.labelPos(g,e));if(rs.some(x=>overlap(x,r))||lbs.some(x=>overlap(x,r))||r.l<0||r.t<0||r.r>g.width||r.b>g.height)issue('labelCollisions','Branch label needs space: '+e.label);lbs.push(r)}
+  for(const label of E.edgeLabels(g,e)){const r=labelBox(label.text,label.position);if(rs.some(x=>overlap(x,r))||lbs.some(x=>overlap(x,r))||r.l<0||r.t<0||r.r>g.width||r.b>g.height)issue('labelCollisions','Flowline label needs space: '+label.text);lbs.push(r)}
+  if(g.loopLabels&&e.style==='loop'&&!e.loopLabelPosition)issue('loopLabelsOmitted','No clear space for a Loop back label; move nearby shapes to make room.');
  }
  const all=paths.flatMap((ps,i)=>legs(ps).map(([a,b])=>({a,b,i})));const crossingsChecked=all.length<=1700;
  if(crossingsChecked)for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const p=all[i],q=all[j];if(p.i!==q.i&&cross(p.a,p.b,q.a,q.b))counts.crossings++}
@@ -196,8 +222,8 @@ function improve(g,{avoidCrossings=true,onPage=false}={}){
   if(route(g,e,rs,others,{tryCross:true}))changed++;
  }
  const added=onPage?pairs(g):0;
- labels(g,g.nodes.map(n=>rect(n)));g.junctions=junctions(g);g.quality=audit(g);g.quality.rerouted=changed;g.quality.pairsAdded=added;return g;
+ labels(g,g.nodes.map(n=>rect(n)));placeLoopLabels(g);g.junctions=junctions(g);g.quality=audit(g);g.quality.rerouted=changed;g.quality.pairsAdded=added;return g;
 }
-const api={improve,audit,labelBox,hits,route};
+const api={improve,audit,placeLoopLabels,labelBox,hits,route};
 if(typeof module!=='undefined')module.exports=api;else root.DiagramQuality=api;
 })(typeof window!=='undefined'?window:globalThis);

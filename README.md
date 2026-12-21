@@ -44,7 +44,7 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 | Dashed CALL reference | A source-level reference to a named function or procedure, not an execution path |
 | Dashed gray path or shape | Code identified as unreachable by supported static control-flow analysis |
 
-The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling and red loop arrows are independently optional. Technical view uses open arrowheads, including at genuine merge entries. The notation is standards-informed, not a claim of full ANSI or ISO conformance.
+The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling, red loop arrows, and Loop back labels are independently optional. The label is off by default and supplements, rather than replaces, TRUE/FALSE or Yes/No branch labels. Labels appear in both the canvas and exports; exceptionally crowded paths may omit the annotation and report it under Check layout. Technical view uses open arrowheads, including at genuine merge entries. The notation is standards-informed, not a claim of full ANSI or ISO conformance.
 
 ### Diagram workspace
 
