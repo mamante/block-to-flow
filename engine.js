@@ -174,7 +174,7 @@ function layout(script,options={screen:true}){
    }else if(['repeat','forever','until'].includes(b.kind)){
     const counter='Loop '+(++loopId)+' remaining';
     if(b.kind==='repeat'){const init=create('preparation','Set '+counter+' to '+b.count,cx,y,b);chain(current,init);current=port(init,'bottom');y+=init.h+GAP;}
-    const dec=create(b.kind==='forever'?'process':'decision',b.kind==='repeat'?counter+' > 0?':b.kind==='forever'?'Repeat forever':b.label,cx,y,b);chain(current,dec);
+    const dec=create(b.kind==='forever'?'process':'decision',b.kind==='repeat'?counter+' > 0?':b.kind==='forever'?'Repeat forever':b.label,cx,y,b);if(dec.kind==='decision')dec.variant='loop';chain(current,dec);
     const bodyY=y+dec.h+GAP+16,bodyStart=point(cx,bodyY-18);
     line(port(dec,'bottom'),bodyStart,b.kind==='repeat'?'Yes':b.kind==='until'?'No':'',[],false);
     const inner=run(b.body,cx,bodyY,bodyStart);let out=inner.out,bottom=inner.y;
@@ -323,7 +323,7 @@ function overview(project,options={screen:true,detail:false}){
   for(const n of g.nodes){
    const isStart=n===g.nodes[0],event=isStart&&s.source.startsWith('v5_events_')&&s.source!=='v5_events_when_started';
    const kind=event?'decision':n.kind;
-   const q={...n,id:'n'+(++uid),kind,x:n.x*scale+dx,y:n.y*scale+dy,w:n.w*scale,h:n.h*scale,variant:event?'event':kind==='decision'&&/repeat|until/.test(n.source)?'loop':'',fontSize:15,wrapAt:kind==='decision'?23:32};
+   const q={...n,id:'n'+(++uid),kind,x:n.x*scale+dx,y:n.y*scale+dy,w:n.w*scale,h:n.h*scale,variant:event?'event':n.variant||'',fontSize:15,wrapAt:kind==='decision'?23:32};
    if(event){q.h=Math.max(q.h,106);q.y-=26}
    if(q.label==='Stop project')q.label='Program end';
    if(q.label==='End started script')q.label='Main script complete';
@@ -377,9 +377,10 @@ function overview(project,options={screen:true,detail:false}){
  for(const e of edges)for(const p of e.points)if(!p.node){p.x+=dx;p.y+=dy}
  return {title:'Complete program',nodes,edges,groups,classroom:true,width:maxX-minX+76,height:maxY-minY+76};
 }
+function isLoopDecision(n){return n.kind==='decision'&&['loop','python-loop'].includes(n.variant);}
 function nodePalette(n,mono){
  if(n.unreachable)return {fill:'#ffffff',stroke:'#777777',text:'#555555'};
- if(n.variant==='loop'&&n.highlight!==false)return {fill:'#ffffff',stroke:'#d8252e',text:'#d8252e'};
+ if(isLoopDecision(n)&&n.highlight!==false)return {fill:'#fde8e9',stroke:'#d8252e',text:'#991b26'};
  if(mono)return {fill:'#ffffff',stroke:'#111111',text:'#111111'};
  return palette(n.kind,false);
 }
@@ -413,6 +414,6 @@ function edgeLabels(g,e){
  return result;
 }
 function resize(g){g.width=Math.max(g.width,...g.nodes.map(n=>n.x+n.w+40));g.height=Math.max(g.height,...g.nodes.map(n=>n.y+n.h+40));}
-const api={TERMINAL_ROUNDING,LOOP_LABEL,edgeLabels,read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
+const api={TERMINAL_ROUNDING,LOOP_LABEL,edgeLabels,read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,isLoopDecision,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
 if(typeof module!=='undefined')module.exports=api;else root.FlowEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

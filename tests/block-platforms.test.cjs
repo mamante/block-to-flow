@@ -47,6 +47,17 @@ assert(ag.nodes.some(n=>n.label.includes('Screen2')&&n.kind==='terminal'));
 assert(ag.nodes.some(n=>n.label.includes('Assign next item to item')));
 assert(ag.edges.some(e=>e.style==='loop'));assert(ag.nodes.some(n=>n.kind==='function'&&n.label.includes('Refresh')));
 assert(ag.edges.some(e=>e.label==='TRUE'));assert(ag.edges.some(e=>e.label==='FALSE'));
+for(const detail of [false,true]){
+ for(const g of [B.overview(vr(),{detail,screen:true}),B.overview(aia(),{detail})]){
+  const loops=g.nodes.filter(E.isLoopDecision);
+  assert.equal(loops.length,1);
+  assert.equal(E.nodePalette(loops[0],true).fill,'#fde8e9');
+  assert.equal(E.nodePalette({...loops[0],highlight:false},true).fill,'#ffffff');
+  assert.equal(E.nodePalette({...loops[0],highlight:false},false).fill,'#fff1d6');
+  for(const d of g.nodes.filter(n=>n.kind==='decision'&&!E.isLoopDecision(n)))assert.equal(E.nodePalette(d,true).fill,'#ffffff');
+  assert(new TextDecoder().decode(P.build([g],{mono:true})).includes('<a:solidFill><a:srgbClr val="fde8e9"/></a:solidFill><a:ln'));
+ }
+}
 // Tree links are scope references, not execution steps. Each segmented rail
 // must actually connect the entry nodes through explicit junctions.
 function verifyTree(g,p){

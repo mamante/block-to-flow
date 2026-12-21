@@ -42,5 +42,12 @@ assert(detail.nodes.some(n=>n.label==='Move cursor to next row'));
 assert.equal(detail.groups.length,3);
 const nested=E.overview({scripts:[script,limit]},{screen:true,detail:false});
 assert(nested.nodes.some(n=>n.kind==='decision'&&n.label==='Bumper pressed?'));
+for(const diagram of [g,all,nested,detail]){
+ const loop=diagram.nodes.find(E.isLoopDecision);assert(loop,'semantic loop decision marker');
+ assert.equal(E.nodePalette(loop,true).fill,'#fde8e9');
+ assert.equal(E.nodePalette({...loop,highlight:false},true).fill,'#ffffff');
+ assert.equal(E.nodePalette({...loop,unreachable:true},true).fill,'#ffffff');
+ for(const d of diagram.nodes.filter(n=>n.kind==='decision'&&!E.isLoopDecision(n)))assert.equal(E.nodePalette(d,true).fill,'#ffffff');
+}
 assert.equal(nested.groups.length,2);
 console.log('Classroom overview, three event entries, simplified/detailed views, one-slide export checks passed.');

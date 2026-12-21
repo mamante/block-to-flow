@@ -16,7 +16,7 @@ dialog{border:1px solid #d4e0e8;border-radius:15px;padding:23px;width:min(520px,
 .legend-shape.terminator{border-radius:999px;background:#fff;border-color:#202020}
 .legend-shape.process{background:#fff;border-color:#202020}
 .legend-shape.decision{background:#fff;border-color:#202020}
-.legend-shape.repeat{width:10px;height:10px;transform:rotate(45deg);background:#fff;border-color:#d8252e;margin:0 2px}
+.legend-shape.repeat{width:10px;height:10px;transform:rotate(45deg);background:#fde8e9;border-color:#d8252e;margin:0 2px}
 .legend-line.listener{width:19px;border-top:2px dashed #62778a}
 .workspace.full-canvas{grid-template-columns:minmax(0,1fr)}
 .workspace.full-canvas .sidebar,.workspace.full-canvas .inspector{display:none}

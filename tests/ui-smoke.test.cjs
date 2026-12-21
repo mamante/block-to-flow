@@ -17,6 +17,32 @@ const E=require('../engine.js'),PY=require('../python-engine.js'),B=require('../
 const vrModel={language:'vr',scripts:[{title:'VR main',trigger:'Start',source:'pg_events_when_started',statements:[{kind:'statement',label:'Drive forward',source:'pg_drivetrain_drive'}]}],warnings:[]};
 const aiaModel={language:'aia',scripts:[{screen:'Screen1',title:'When Button.Click',trigger:'Screen1 · When Button.Click',source:'aia_event:Button.Click',statements:[]}],warnings:[]};
 const mockB={...B,readVr:text=>{const d=JSON.parse(text);return d.workspace?B.parseVr(parse(d.workspace),d):vrModel},readAia:async()=>aiaModel,xmlTree:parse};
+eval(fs.readFileSync(path.join(repo,'pptx-base.js'),'utf8').replace('window.PPTX_BASE','global.PPTX_BASE'));
+const P=require('../pptx.js');
+const slideXml=g=>{
+ const b=Buffer.from(P.build([g],{mono:ids.get('mono').checked}));
+ for(let i=0;b.readUInt32LE(i)===0x04034b50;){
+  const size=b.readUInt32LE(i+18),nameLen=b.readUInt16LE(i+26),extra=b.readUInt16LE(i+28),begin=i+30+nameLen+extra;
+  if(b.toString('utf8',i+30,i+30+nameLen)==='ppt/slides/slide1.xml')return b.toString('utf8',begin,begin+size);
+  i=begin+size;
+ }
+ throw Error('Slide not found');
+};
+const verifyLoopFill=(g,enabled,mono)=>{
+ const svg=ids.get('chart').innerHTML,exported=vm.runInContext('svgString()',ctx),ppt=slideXml(g);
+ for(const [i,n] of g.nodes.entries()){
+  if(n.kind!=='decision')continue;
+  const highlighted=enabled&&!n.unreachable&&['loop','python-loop'].includes(n.variant);
+  const expected=highlighted?'#fde8e9':n.unreachable||mono?'#ffffff':'#fff1d6';
+  const stroke=highlighted?'#d8252e':n.unreachable?'#777777':mono?'#111111':'#c28a24';
+  for(const markup of [svg,exported]){
+   const shape=markup.split('data-node="'+n.id+'"')[1].split('</g>')[0];
+   assert(shape.includes('fill="'+expected+'" stroke="'+stroke+'"'),n.label+' canvas and exported SVG palette');
+  }
+  const shape=ppt.split('<p:cNvPr id="'+(i+2)+'"')[1].split('</p:sp>')[0];
+  assert(shape.includes('<a:solidFill><a:srgbClr val="'+expected.slice(1)+'"/></a:solidFill><a:ln'),n.label+' editable slide fill');
+ }
+};
 const oldRead=E.read;E.read=text=>{const d=JSON.parse(text);return E.parseWorkspace(parse(d.workspace),d)};
 const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,DiagramQuality:Q,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(repo,'app.js'),'utf8'),ctx);
@@ -77,6 +103,9 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
      assert(!rendered.includes('<ellipse '),key+' no oval terminal');
     }else assert(rendered.includes('<ellipse '),key+' circular matching connector');
    }
+   // Loop fill uses the same palette in the canvas, SVG/PNG source and PPTX.
+   verifyLoopFill(g,true,true);
+   assert.equal(ids.get('legendRepeat').hidden,!g.nodes.some(n=>E.isLoopDecision(n)&&!n.unreachable));
    // Loop-back annotation is opt-in and independent of the red style toggle.
    const original=JSON.stringify(g.nodes),flow=JSON.stringify(g.edges.map(e=>[e.points,e.label,e.style,e.arrow]));
    assert(!g.edges.some(e=>e.loopLabelPosition),key+' default label off');
@@ -89,6 +118,10 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
    ids.get('redLoops').checked=false;ids.get('redLoops').onchange();
    assert.equal(ids.get('chart').innerHTML.includes('>Loop back</text>'),returns.length>0,key+' labels with monochrome loop arrows');
    assert(g.edges.every(e=>e.highlight===false));
+   verifyLoopFill(g,false,true);assert(ids.get('legendRepeat').hidden);
+   ids.get('mono').checked=false;ids.get('mono').onchange();verifyLoopFill(g,false,false);
+   ids.get('redLoops').checked=true;ids.get('redLoops').onchange();verifyLoopFill(g,true,false);
+   ids.get('mono').checked=true;ids.get('mono').onchange();ids.get('redLoops').checked=false;ids.get('redLoops').onchange();
    ids.get('loopLabels').checked=false;ids.get('loopLabels').onchange();
    assert(!ids.get('chart').innerHTML.includes('>Loop back</text>'));
    assert.equal(JSON.stringify(g.nodes),original.replace(/"highlight":true/g,'"highlight":false'),key+' positions and labels preserved');
@@ -101,6 +134,6 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
  ids.get('layoutCheck').onclick();assert(ids.get('modal').open);assert(ids.get('modalContent').innerHTML.includes('Overlapping shapes'));
  ids.get('rerouteNow').onclick();assert(ids.get('modalContent').innerHTML.includes('Connector crossings'));ids.get('modal').close();
  ids.get('redLoops').checked=false;ids.get('redLoops').onchange();assert(vm.runInContext('graph().edges.every(e=>e.highlight===false)',ctx));
- console.log('UI smoke: 14 examples in both styles, four import modes, Python paste, layout checks, view options, and error handling passed.');
+ console.log('UI smoke: 14 examples in both styles, four import modes, Python paste, layout checks, view options, loop fills in canvas and exports, and error handling passed.');
  E.read=oldRead;
 })().catch(e=>{console.error(e);process.exitCode=1});
