@@ -5,7 +5,7 @@ const repo=path.join(__dirname,'..'),html=fs.readFileSync(path.join(repo,'index.
 const staticIds=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
 const ids=new Map();
 class El{
- constructor(id){this.id=id;this.hidden=false;this.checked=['mono','screen'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};this.classList={add(){},remove(){},toggle(){return true}};this.open=false}
+ constructor(id){this.id=id;this.hidden=false;this.checked=['mono','screen','redLoops'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};this.classList={add(){},remove(){},toggle(){return true}};this.open=false}
  setAttribute(k,v){this.attrs[k]=v} addEventListener(){} replaceChildren(...v){this.children=v}
  set innerHTML(x){this._html=x;for(const m of x.matchAll(/\bid="([^"]+)"/g))if(!ids.has(m[1]))ids.set(m[1],new El(m[1]))}
  get innerHTML(){return this._html||''}
@@ -13,12 +13,12 @@ class El{
 }
 for(const id of staticIds)ids.set(id,new El(id));
 const doc={getElementById:id=>ids.get(id)||null,createElement:t=>new El(t),querySelector:()=>new El('workspace'),body:new El('body')};
-const E=require('../engine.js'),PY=require('../python-engine.js'),B=require('../block-platforms.js');
+const E=require('../engine.js'),PY=require('../python-engine.js'),B=require('../block-platforms.js'),Q=require('../diagram-quality.js'),parse=require('./example-xml.cjs');
 const vrModel={language:'vr',scripts:[{title:'VR main',trigger:'Start',source:'pg_events_when_started',statements:[{kind:'statement',label:'Drive forward',source:'pg_drivetrain_drive'}]}],warnings:[]};
 const aiaModel={language:'aia',scripts:[{screen:'Screen1',title:'When Button.Click',trigger:'Screen1 · When Button.Click',source:'component_event',statements:[]}],warnings:[]};
-const mockB={...B,readVr:()=>vrModel,readAia:async()=>aiaModel,xmlTree:()=>({}),parseAiaScreens:()=>aiaModel};
-const oldRead=E.read;E.read=()=>({scripts:[{title:'Test VEX',source:'v5_events_when_started',trigger:'Start',statements:[{kind:'process',label:'Move robot',source:'test'}]}],warnings:[]});
-const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
+const mockB={...B,readVr:text=>{const d=JSON.parse(text);return d.workspace?B.parseVr(parse(d.workspace),d):vrModel},readAia:async()=>aiaModel,xmlTree:parse};
+const oldRead=E.read;E.read=text=>{const d=JSON.parse(text);return E.parseWorkspace(parse(d.workspace),d)};
+const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,DiagramQuality:Q,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(repo,'app.js'),'utf8'),ctx);
 assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');
 ids.get('pastePython').onclick();
@@ -28,7 +28,7 @@ ids.get('pythonConvert').onclick();
 assert.equal(ids.get('languageTag').textContent,'PYTHON');assert(ids.get('screenOption').hidden);assert(!ids.get('modal').open);
 assert(ids.get('chart').innerHTML.includes('TRUE'));assert(ids.get('chart').innerHTML.includes('FALSE'));
 ids.get('detail').checked=true;ids.get('detail').onchange();
-assert(ids.get('description').textContent.includes('detailed statements'));
+assert(ids.get('description').textContent.includes('technical view'));
 ids.get('pastePython').onclick();ids.get('pythonSource').value='class X:\n    pass';ids.get('pythonConvert').onclick();
 assert(ids.get('modal').open);assert(!ids.get('pythonError').hidden);assert(ids.get('pythonError').textContent.includes('Unsupported'));
 ids.get('modal').close();
@@ -46,6 +46,28 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
  ids.get('sample').value='aia_counter';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');
  await vm.runInContext("openFile({name:'bad.apk',size:100})",ctx);assert(!ids.get('inputError').hidden);
  ids.get('sample').value='sequence';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');assert(!ids.get('screenOption').hidden);
- console.log('UI smoke: four input modes, samples, Python paste, error handling, file upload, view options and returning to Blocks passed.');
+ // Every displayed built-in example must parse, generate a nonempty diagram,
+ // and be recognized as the intended platform in both display styles.
+ let checked=0;
+ for(const group of html.matchAll(/<optgroup label="([^"]+)">([\s\S]*?)<\/optgroup>/g)){
+  const values=[...group[2].matchAll(/<option value="([^"]+)"/g)].map(x=>x[1]);
+  assert(values.length>=3,group[1]+' needs at least three examples');
+  for(const key of values){for(const technical of [false,true]){
+   ids.get('detail').checked=technical;ids.get('sample').value=key;ids.get('sample').onchange();
+   assert(ids.get('inputError').hidden,key+' '+ids.get('inputError').textContent);
+   const g=vm.runInContext('graph()',ctx);assert(g.nodes.length>1,key);
+   assert.equal(g.quality.counts.overlaps,0,key+' shape overlap');
+   assert.equal(g.quality.counts.obstructions,0,key+' connector obstruction');
+   assert.equal(g.quality.counts.diagonals,0,key+' diagonal connector');
+   assert.equal(g.quality.counts.outOfBounds,0,key+' bounds');
+   assert.equal(g.quality.counts.text,0,key+' text fit');
+   checked++;
+  }}
+ }
+ assert.equal(checked,28);
+ ids.get('layoutCheck').onclick();assert(ids.get('modal').open);assert(ids.get('modalContent').innerHTML.includes('Overlapping shapes'));
+ ids.get('rerouteNow').onclick();assert(ids.get('modalContent').innerHTML.includes('Connector crossings'));ids.get('modal').close();
+ ids.get('redLoops').checked=false;ids.get('redLoops').onchange();assert(vm.runInContext('graph().edges.every(e=>e.highlight===false)',ctx));
+ console.log('UI smoke: 14 examples in both styles, four import modes, Python paste, layout checks, view options, and error handling passed.');
  E.read=oldRead;
 })().catch(e=>{console.error(e);process.exitCode=1});

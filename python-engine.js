@@ -161,9 +161,9 @@ function truth(expr,constants=new Map(),literalOnly=false){expr=expr.trim();if(e
  const x=get(m[1]),y=get(m[3]);if(x===UNKNOWN||y===UNKNOWN||typeof x!==typeof y||x===null||y===null)return UNKNOWN;
  switch(m[2]){case '<':return x<y;case '>':return x>y;case '<=':return x<=y;case '>=':return x>=y;case '==':return x===y;case '!=':return x!==y}return UNKNOWN;
 }
-const W=310,DW=330,GAP=44,XG=98;
+const W=300,DW=320,GAP=44,XG=72;
 function build(project,options={}){
- if(!project||!['python','vr','aia'].includes(project.language))throw Error('Expected an analyzed program.');
+ if(!project||!['python','vr','aia','v5'].includes(project.language))throw Error('Expected an analyzed program.');
  const py=project.language==='python';
  let ids=0;const nodes=[],edges=[],groups=[],warnings=[],names=new Set((project.functions||[]).map(f=>f.name));
  const measure=seq=>{let l=W/2,r=W/2;for(const b of seq){
@@ -175,7 +175,7 @@ function build(project,options={}){
  const ep=(ref,opt={})=>({ref,via:[],label:'',style:'',dead:false,...opt});
  const shape=(kind,label,cx,y,src={},dead=false,extra={})=>{
   const wrapAt=kind==='decision'?28:40,w=kind==='decision'?DW:kind==='terminal'?W-36:W;
-  const lines=E.wrap(label,wrapAt),h=kind==='decision'?Math.max(116,lines.length*31+38):kind==='terminal'?Math.max(72,lines.length*23+30):Math.max(64,lines.length*20+26);
+  const {h}=E.shapeMetrics(kind,label,w,kind==='decision'?116:kind==='terminal'?72:64,15);
   if(h>1000)fail(src.line,'Statement too long to draw legibly.');
   const n={id:'py'+(++ids),kind,label,x:cx-w/2,y,w,h,fontSize:15,wrapAt,source:src.line?'Line '+src.line+': '+src.source:(src.source||''),notes:[...(src.notes||[]),...(dead?['Unreachable on the statically known path.']:[])],unreachable:dead,...extra};
   nodes.push(n);return n;
@@ -235,8 +235,12 @@ function build(project,options={}){
     let first=UNKNOWN,permanentTrue=false;
     if(py){if(b.kind==='while'){first=truth(b.condition,constants);permanentTrue=truth(b.condition,new Map(),true)===true;}
     else if(/^\[\s*\]$|^\(\s*\)$/.test(b.iterable))first=false;}else{permanentTrue=!!b.alwaysTrue;if(b.zeroIteration)first=false;}
+    if(b.kind==='for'&&options.detail&&(b.initialLabel||py)){
+     const init=shape('preparation',b.initialLabel||'Prepare iterator from '+b.iterable+'\n(implicit)',cx,y,b,dead,{conceptual:true});init.notes.push('Conceptual setup for the iteration.');enter(init,current);y+=init.h+GAP;current=ep(port(init),{dead});
+    }
     const label=b.label||(b.kind==='while'?'while '+b.condition+'?':'for '+b.target+' in '+b.iterable+'?');
     const dec=shape('decision',label,cx,y,b,dead,{variant:'python-loop'});enter(dec,current);
+    if(permanentTrue)dec.onlyTrue=true;
     if(b.kind==='for')dec.notes.push(py?'TRUE means another item is available; Python assigns that item to the target automatically.':'TRUE means another iteration is available; FALSE means the loop is complete.');
     if(first===false&&!dead){dec.notes.push('Zero iterations: the condition or literal iterable is known to have no first iteration.');warnings.push((b.line?'Line '+b.line:b.source||'Loop')+': zero-iteration loop (simple literal analysis).')}
     if(permanentTrue&&!dead)dec.notes.push('Literal condition cannot become false; only an explicit break or other termination can exit.');
@@ -253,7 +257,7 @@ function build(project,options={}){
     // The assignment is implicit in Python iteration, not a fabricated increment.
     let bodyY=y0;
     if(b.kind==='for'&&options.detail&&(py||b.implicitLabel)){
-     const assign=shape('process',b.implicitLabel||b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
+     const assign=shape('preparation',b.implicitLabel||b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
     }
     const R=run(b.body,rx,bodyY,start,inner,bd);
     let lower=R.y+GAP;const backs=[R.out,...inner.loop.continues].filter(Boolean);
@@ -341,7 +345,13 @@ function build(project,options={}){
    if(n===source||n===target)continue;
    if(Math.abs(a.x-b.x)<.1&&a.x>n.x-4&&a.x<n.x+n.w+4&&Math.max(a.y,b.y)>n.y-4&&Math.min(a.y,b.y)<n.y+n.h+4)return false;
    if(Math.abs(a.y-b.y)<.1&&a.y>n.y-4&&a.y<n.y+n.h+4&&Math.max(a.x,b.x)>n.x-4&&Math.min(a.x,b.x)<n.x+n.w+4)return false;
-  }}return true;
+  }}
+  const xCross=(a,b,c,d)=>{
+   if(Math.abs(a.x-b.x)<.1&&Math.abs(c.y-d.y)<.1)return a.x>Math.min(c.x,d.x)+1&&a.x<Math.max(c.x,d.x)-1&&c.y>Math.min(a.y,b.y)+1&&c.y<Math.max(a.y,b.y)-1;
+   if(Math.abs(a.y-b.y)<.1&&Math.abs(c.x-d.x)<.1)return xCross(c,d,a,b);return false;
+  };
+  for(const e of edges){const es=e.points.map(locate);for(let i=1;i<ps.length;i++)for(let j=1;j<es.length;j++)if(xCross(ps[i-1],ps[i],es[j-1],es[j]))return false;}
+  return true;
  }
  if(parts.length<=10){
   let links=0;

@@ -26,3 +26,19 @@ dialog{border:1px solid #d4e0e8;border-radius:15px;padding:23px;width:min(520px,
 
 /* Code to Flow: Python entry and chart legend. */
 .paste-button{width:100%;margin-top:9px;border:1px solid #b4d1be;color:#176c39;background:#fff;min-height:36px;justify-content:center;font-size:13px}.paste-button:hover{background:#e8f5eb}.switchrow[hidden],.legend span[hidden]{display:none}.legend-line.loop{width:19px;border-top:2px solid #d8252e}.legend-line.unreachable{width:19px;border-top:2px dashed #777}.legend-shape.io,.legend-shape.function{background:#fff;border-color:#222}.legend-shape.function{box-shadow:inset 3px 0 #fff,inset 4px 0 #222,inset -3px 0 #fff,inset -4px 0 #222}.python-editor{width:min(700px,calc(100vw - 30px))}.python-input{width:100%;min-height:250px;resize:vertical;border:1px solid #cbd5df;border-radius:8px;background:#f8fafb;padding:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#243140;tab-size:4}.python-field-label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}.python-actions{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:14px}.python-error{color:#a12f30;font-size:13px;white-space:pre-wrap}.python-editor .side-copy{margin:0 0 8px}.python-editor .python-error[hidden]{display:none}.python-file-name{width:100%;padding:9px;border:1px solid #cbd5df;border-radius:6px}.node.unreachable .node-shape{stroke-dasharray:6 5}
+
+/* Layout feedback uses the same slate and green visual language as the editor. */
+.layout-check{display:flex;flex-direction:column;gap:6px;margin:11px 0 6px}
+.layout-check .tool{align-self:flex-start}
+.layout-check p{margin:0;font-size:12px;color:#335f49}
+.layout-check p.review{color:#996115}
+.legend-shape.preparation{background:white;clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%);border:0;box-shadow:none;outline:none;position:relative;background:#64748b}
+.legend-shape.preparation::after{content:"";position:absolute;inset:1px;background:white;clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
+.legend-shape.connector{width:13px;height:13px;border-radius:50%}
+.quality-list{margin:14px 0 16px;padding:0;display:grid;gap:0}
+.quality-list>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.quality-list dt{font-size:13px;color:#34465a}
+.quality-list dd{margin:0;font-weight:700;color:#296a47;font-variant-numeric:tabular-nums}
+.quality-list dd.review{color:#9a6014}
+
+#legendReturn.no-red .legend-line.loop{border-top-color:#222222}

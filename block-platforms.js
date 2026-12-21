@@ -3,6 +3,7 @@
  */
 (function(root){
 "use strict";
+const E=root.FlowEngine||(typeof require==='function'?require('./engine.js'):null);
 const PY=root.PythonFlow||(typeof require==='function'?require('./python-engine.js'):null);
 const C=(n,t)=>n?.children?.filter(x=>!t||x.tag===t)||[],one=(n,t)=>C(n,t)[0],typ=n=>n?.attrs?.type||'',field=(n,k)=>C(n,'field').find(x=>x.attrs.name===k)?.text||'';
 const named=(n,t,k)=>C(n,t).find(x=>x.attrs.name===k),sub=(n,t,k)=>{const q=named(n,t,k);return one(q,'block')||one(q,'shadow')},next=n=>one(one(n,'next'),'block'),mut=n=>one(n,'mutation')?.attrs||{};
@@ -185,7 +186,7 @@ function makeContext(flavor,screen,warnings,defs,budget){
    case 'pg_variables_set_variable':return process(n,'Set '+f('VARIABLE')+' to '+v('VALUE'));
    case 'pg_variables_change_variable':return process(n,'Change '+f('VARIABLE')+' by '+v('VALUE'));
    case 'pg_control_wait':return process(n,'Wait '+v('DURATION','TIME')+' '+(units(f('UNITS'))||'seconds'));
-   case 'pg_control_repeat':{const count=v('TIMES');return repeat(n,'Another of '+count+' repetitions?',{zeroIteration:/^0+$/.test(count),implicitLabel:'Advance repetition counter\n(implicit)'})}
+   case 'pg_control_repeat':{const count=v('TIMES');return repeat(n,'Another of '+count+' repetitions?',{zeroIteration:/^0+$/.test(count),initialLabel:'Initialize repetition count: '+count+'\n(implicit)',implicitLabel:'Begin next repetition\n(implicit)'})}
    case 'pg_control_forever':return loop(n,'True','Repeat forever',{alwaysTrue:true});
    case 'pg_control_repeat_until':case 'pg_control_repeatUntil':{const q=condition(n,'CONDITION');return loop(n,'not ('+q+')','Not yet: '+q+'?')}
    case 'pg_control_wait_until':case 'pg_control_waitUntil':{const q=condition(n,'CONDITION');return loop(n,'not ('+q+')','Not yet: '+q+'?',{body:[process(n,'Wait and recheck','process',{conceptual:true})]})}
@@ -207,7 +208,7 @@ function makeContext(flavor,screen,warnings,defs,budget){
    case 'component_set_get':
     if(m.set_or_get==='get'){warn('Property-get block in a statement position. Review this workspace.');return process(n,'Review: '+expr(n),'unknown')}
     return process(n,'Set '+component(n)+'.'+(m.property_name||f('PROP')||'property')+' to '+v('VALUE'),'process',{callTargets:callRefs(n)});
-   case 'global_declaration':return process(n,'Initialize global '+f('NAME')+' to '+v('VALUE'),'process',{callTargets:callRefs(n)});
+   case 'global_declaration':return process(n,'Initialize global '+f('NAME')+' to '+v('VALUE'),'preparation',{callTargets:callRefs(n)});
    case 'lexical_variable_set':return process(n,'Set '+f('VAR')+' to '+v('VALUE'),'process',{callTargets:callRefs(n)});
    case 'controls_if':{
     const indices=new Set([0]);for(const x of C(n,'value'))if(/^IF\d+$/.test(x.attrs.name))indices.add(Number(x.attrs.name.slice(2)));
@@ -217,8 +218,8 @@ function makeContext(flavor,screen,warnings,defs,budget){
     let no=body(n,'ELSE');for(const i of [...indices].sort((a,b)=>b-a)){const c=condition(n,'IF'+i);no=[decision(n,c,body(n,'DO'+i),no)]}return no[0];
    }
    case 'controls_while':return loop(n,condition(n,'TEST','BOOL','CONDITION'),'while '+condition(n,'TEST','BOOL','CONDITION')+'?');
-   case 'controls_forEach':case 'controls_for_each':{const varName=f('VAR')||'item',list=v('LIST');return repeat(n,'More items in '+list+'?',{target:varName,iterable:list,implicitLabel:'Assign next item to '+varName+'\n(implicit)'})}
-   case 'controls_forRange':case 'controls_for_range':{const varName=f('VAR')||'number';return repeat(n,'Next '+varName+' from '+v('START')+' to '+v('END')+' by '+v('STEP')+'?',{target:varName,implicitLabel:'Assign next range value to '+varName+'\n(implicit)'})}
+   case 'controls_forEach':case 'controls_for_each':{const varName=f('VAR')||'item',list=v('LIST');return repeat(n,'More items in '+list+'?',{target:varName,iterable:list,initialLabel:'Prepare iteration over '+list+'\n(implicit)',implicitLabel:'Assign next item to '+varName+'\n(implicit)'})}
+   case 'controls_forRange':case 'controls_for_range':{const varName=f('VAR')||'number';return repeat(n,'Next '+varName+' from '+v('START')+' to '+v('END')+' by '+v('STEP')+'?',{target:varName,initialLabel:'Prepare range for '+varName+'\n(implicit)',implicitLabel:'Assign next range value to '+varName+'\n(implicit)'})}
    case 'controls_break':return result(n,'break','Break loop');
    case 'controls_continue':return result(n,'continue','Continue loop');
    case 'procedures_callnoreturn':case 'procedures_callreturn':{const proc=procedure(n);return process(n,'Call '+proc.name,'function',{callTargets:callRefs(n)})}
@@ -334,6 +335,17 @@ function overview(project,options={}){
  const g=PY.overview({...project,scripts,warnings},options);
  return {...g,warnings:[...new Set([...g.warnings,...warnings.filter(w=>!project.warnings.includes(w))])]};
 }
-const api={readVr,parseVr,readAia,readAiaEntries,parseAiaScreens,overview,xmlTree,crc32};
+function v5Technical(project,options={}){
+ const convert=seq=>seq.map(b=>{
+  const base={source:b.source||'',notes:b.notes||[],label:b.label};
+  if(b.kind==='if')return {...base,kind:'if',condition:b.label.replace(/\?$/,''),yes:convert(b.yes),no:convert(b.no)};
+  if(b.kind==='repeat')return {...base,kind:'for',label:'Another of '+b.count+' repetitions?',condition:'',body:convert(b.body),otherwise:[],target:'iteration',iterable:'',zeroIteration:/^0+$/.test(String(b.count)),initialLabel:'Initialize repetition count: '+b.count+'\n(implicit)',implicitLabel:'Begin next repetition\n(implicit)'};
+  if(b.kind==='forever'||b.kind==='until')return {...base,kind:'while',condition:b.kind==='forever'?'True':'not ('+b.label.replace(/\?$/,'')+')',label:b.kind==='forever'?'Repeat forever':'Not yet: '+b.label,body:convert(b.body),otherwise:[],alwaysTrue:b.kind==='forever'};
+  if(b.kind==='stop')return {...base,kind:'return',label:'Program end (stop project)',shapeKind:'terminal'};
+  return {...base,kind:'statement',shapeKind:b.kind};
+ });
+ return PY.overview({language:'v5',title:'Complete VEXcode V5 program',functions:[],scripts:project.scripts.map(s=>({...s,trigger:s.source==='v5_events_when_started'?'Program start':s.trigger,endLabel:s.source==='v5_events_when_started'?'Main script complete':s.source.startsWith('v5_events_')?'Event handler complete':'Return to caller',statements:convert(E.classroomSeq(s.statements,options))}))},options);
+}
+const api={v5Technical,readVr,parseVr,readAia,readAiaEntries,parseAiaScreens,overview,xmlTree,crc32};
 if(typeof module!=='undefined')module.exports=api;else root.BlockPlatforms=api;
 })(typeof window!=='undefined'?window:globalThis);

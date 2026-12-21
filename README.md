@@ -35,13 +35,16 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 | Rectangle | Process, assignment, or action |
 | Diamond | Decision, sensor condition, or loop check |
 | Parallelogram | Recognized Python input/output or supported VEX output |
+| Hexagon (preparation) | Explicit setup or labeled conceptual iteration setup/assignment |
+| Matched circles (on-page connectors) | Continue a long ordinary flowline at the circle with the same identifier |
+| Small solid junction dot | A genuine branch reconvergence, not an intersection of unrelated flowlines |
 | Predefined process | Named local function/subprocess or My Block |
-| Red return arrow | Repetition and return to a loop condition |
+| Return arrow (red by default) | Repetition and return to a loop condition; color is optional |
 | Dashed listener connection | VEX independent event registration, not sequential execution |
 | Dashed CALL reference | A source-level reference to a named function or procedure, not an execution path |
 | Dashed gray path or shape | Code identified as unreachable by supported static control-flow analysis |
 
-The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling is optional.
+The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling and red loop arrows are independently optional. Technical view uses open arrowheads, including at genuine merge entries. The notation is standards-informed, not a claim of full ANSI or ISO conformance.
 
 ### Diagram workspace
 
@@ -49,7 +52,34 @@ The diagram defaults to a monochrome classroom appearance with red loop-back pat
 - Locate an event, screen, function, or procedure section in the sidebar.
 - Click a shape to see its source and conversion notes, then edit its text.
 - Drag shapes to rearrange the layout, zoom, fit, or expand the canvas.
-- Choose Classroom or Detailed view. Changing the diagram options regenerates the chart and discards manual changes; export before leaving the page.
+- Choose **Classroom** or **Technical** view. Technical includes individual commands, explicit conceptual iterator steps, and optional matching on-page connector pairs for long ordinary flowlines. It uses independent event entry ovals for V5, like App Inventor.
+- Use **Check layout** to review overlaps, obstructed connectors, diagonal segments, label placement, decision exits, disconnected shapes, text fit, canvas bounds, and connector crossings. **Improve connectors** tries bounded orthogonal re-routing while retaining shape positions, labels, branch meanings, and endpoint attachments.
+- Changing structural diagram options regenerates the chart and discards manual changes. Changing color options or improving connectors does not reset edited shapes. Export before leaving the page.
+
+The geometric checker is a teaching aid, not a correctness certificate. Legitimate independent handlers and unreachable code are not mistaken for orphan steps. Some complex diagrams may retain crossings or need manual adjustments; crossing scans are bounded for large diagrams, and text metrics are estimates rather than browser/font or Google Slides verification.
+
+### Built-in examples
+
+The example selector includes 14 original, classroom-oriented examples (at least three for each environment). The robotics and app examples draw on themes from the developer's existing classroom projects while keeping private source files out of the public repository.
+
+| Environment | Examples |
+| --- | --- |
+| VEXcode V5 | Run a motor; Motor repeat loop; Sensor decision; Robot shuffle example |
+| VEXcode VR | VR pen and sensor challenge; VR obstacle navigation; VR reusable corner routine |
+| Python | Countdown while loop; Nested decisions and loops; Functions and calls; Zero and infinite loops |
+| MIT App Inventor | Event-driven counter; Stopwatch timer and controls; Touch drawing canvas |
+
+Examples are built-in flowchart demonstrations, not downloadable complete VEX or App Inventor project archives.
+
+### Flowchart reference guides
+
+See [Flowchart design guidelines](FLOWCHART_DESIGN.md) for the notation, design principles and limitations used in development.
+
+- [FIPS PUB 24 — Flowchart Symbols and Their Usage in Information Processing (1973)](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub24-1973.pdf) — historical standards reference incorporating ANSI X3.5-1970.
+- [ISO 5807:1985 — Documentation Symbols and Conventions](https://www.iso.org/standard/11955.html) — program and system flowchart standard.
+- [Flowchart — Wikipedia](https://en.wikipedia.org/wiki/Flowchart) — accessible introductory overview.
+- [Lucid: Flowchart Symbols and Notation](https://lucid.co/diagram/flowchart/symbols) — practical symbol reference.
+- [ConceptDraw: Flowchart Design Principles and Best Practices](https://www.conceptdraw.com/How-To-Guide/flowchart-design) — layout and readability guidance.
 
 ## Python Support — Initial Classroom Scope
 
@@ -61,13 +91,13 @@ The Python engine analyzes source structure without executing it. It preserves a
 | `input()` and `print()` | Recognized input/output shapes |
 | `if`, `elif`, `else` | TRUE/FALSE branches; nested decisions are retained |
 | `while` | Condition diamond and loop-return path |
-| `for` | Iteration diamond; Detailed view includes a clearly labeled implicit next-item assignment, not an invented Python increment |
+| `for` | Iteration diamond; Technical view includes labeled implicit iterator setup and next-item assignment, not an invented Python increment |
 | `break` and `continue` | Paths to the enclosing loop exit or next condition/item check |
 | Loop `else` | Normal exhaustion/false path enters the else body; break bypasses it |
 | Top-level functions, parameters, and `return` | Named function body sections on the same canvas; recognizable local calls use predefined-process shapes where appropriate |
 | Lists, dictionaries, strings, and ordinary expressions | Source text is retained without evaluating the expression |
 
-Classroom view groups adjacent literal assignments and consecutive function definitions to improve readability. Detailed view preserves individual source statements. Functions are defined in the main program and their bodies are shown in named sections; the body is not executed merely because its definition appears in the program. Where a few direct name references can be routed without obscuring shapes, dashed CALL links connect them to the corresponding function section. They do not imply a known runtime call sequence.
+Classroom view groups adjacent literal assignments and consecutive function definitions to improve readability. Technical view preserves individual source statements. Functions are defined in the main program and their bodies are shown in named sections; the body is not executed merely because its definition appears in the program. Where a few direct name references can be routed without obscuring shapes or crossing control-flow paths, dashed CALL links connect them to the corresponding function section. They do not imply a known runtime call sequence.
 
 ### Zero iterations, infinite loops, and unreachable paths
 
@@ -79,7 +109,7 @@ The source-structure parser supports ordinary space-indented classroom programs,
 
 ## VEXcode V5 Blocks Support
 
-The Blocks converter organizes executable event stacks into one diagram. The Classroom view groups adjacent spin and wait commands where appropriate and omits display-formatting commands while retaining displayed messages. Detailed view preserves individual instructions. Independent events have their own trigger diamonds and dashed listener connections; these listeners may run concurrently.
+The Blocks converter organizes executable event stacks into one diagram. The Classroom view groups adjacent spin and wait commands where appropriate and omits display-formatting commands while retaining displayed messages. Technical view preserves individual instructions. In Classroom view, trigger diamonds and dashed paths are a conceptual listener representation matching classroom examples, not literal polling loops. Technical view depicts events as independent entry ovals, avoiding a fictitious wait loop or sequential event order.
 
 Motor commands, waits, screen operations, comments, fixed repeats, and events have been tested against development projects. Conditionals, forever loops, repeat-until loops, and custom blocks have initial support and require further native-project testing. Unsupported blocks are flagged and detached stacks are ignored with a conversion note. The chart describes program structure, not robot simulation or an execution schedule.
 
@@ -92,7 +122,7 @@ Upload `.vrblocks` projects from VEXcode VR. The dedicated parser reads the VR B
 - Variables, comparisons, Boolean expressions, decisions, counted repeats, repeat-until, and forever loops
 - My Blocks definitions and named calls, with procedure bodies on the same canvas
 
-VR classroom view omits display formatting; Detailed view preserves individual supported commands and makes implicit repeat-counter steps visible. The program is not simulated on a virtual playground. Unrecognized commands and detached stacks generate conversion notes.
+VR classroom view omits display formatting; Technical view preserves individual supported commands and makes implicit repeat-counter steps visible. The program is not simulated on a virtual playground. Unrecognized commands and detached stacks generate conversion notes.
 
 ## MIT App Inventor Support
 
@@ -104,7 +134,7 @@ Upload a source project exported as an `.aia` archive. The converter extracts ea
 | Component events | Separate entry ovals, such as Screen1 · When Button.Click |
 | Component methods and properties | Actions and expressions with component and member names |
 | Conditions, else-if, and else | Decision diamonds with TRUE/FALSE branches |
-| While, for each, and range loops | Loop checks and red return paths; Detailed view includes implicit iteration steps |
+| While, for each, and range loops | Loop checks and red return paths; Technical view includes implicit iteration steps |
 | Procedures, return values, and calls | Named procedure sections and source-level call references |
 | Local variables, lists, dictionaries, and text | Supported actions and readable expressions; unfamiliar blocks flagged |
 | Multiple screens | Screen-labeled sections on the same complete diagram |
@@ -160,12 +190,15 @@ Google Slides import was verified with the original Blocks export; the expanded 
 | `engine.js` | VEXcode V5 Blocks parser and flowchart engine; shared layout and rendering helpers |
 | `python-engine.js` | Browser-local bounded Python source analysis and diagram layout |
 | `block-platforms.js` | VEXcode VR and App Inventor Blocks import, bounded local ZIP reading, and shared structured diagrams |
+| `diagram-quality.js` | Geometry checks, bounded routing, branch label placement, genuine junctions, and optional paired connectors |
+| `FLOWCHART_DESIGN.md` | Standards-informed notation, layout and acceptance guidelines |
 | `app.js` | File/paste input, examples, diagram editing, preview and image export |
 | `pptx.js` / `pptx-base.js` | Native editable PowerPoint generation |
 | `tests/engine.test.cjs` | Blocks layout and export regression tests |
 | `tests/python-engine.test.cjs` | Original Python control-flow, layout, and editable-export checks |
 | `tests/block-platforms.test.cjs` | VR and App Inventor control flow, independent sections, editable export, ZIP reading and safety tests |
-| `tests/ui-smoke.test.cjs` | Dependency-free interaction smoke tests for all four environments |
+| `tests/diagram-quality.test.cjs` | Geometry, manual moves, symbol fitting, semantic endpoint preservation, paired connectors and native export |
+| `tests/ui-smoke.test.cjs` / `tests/example-xml.cjs` | Dependency-free interaction smoke test for 14 examples in both styles, using a controlled test XML adapter |
 
 The icon is hosted in the shared [Web Assets repository](https://github.com/mamante/web-assets/tree/main/block-to-flow). The converter itself does not depend on the icon loading.
 
@@ -193,6 +226,7 @@ With Node.js installed:
 node tests/engine.test.cjs
 node tests/python-engine.test.cjs
 node tests/block-platforms.test.cjs
+node tests/diagram-quality.test.cjs
 node tests/ui-smoke.test.cjs
 ```
 
