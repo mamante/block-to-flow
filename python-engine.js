@@ -314,28 +314,137 @@ function build(project,options={}){
   const title=script.trigger||(def?'Function: '+def.signature:'Start');
   const start=shape('terminal',title,cx,50,def||{source:script.source,notes:script.notes||[]},false);
   const R=run(script.statements,cx,start.y+start.h+GAP,ep(port(start)),{loop:null});
-  if(R.out&&!R.out.dead){const end=shape('terminal',script.endLabel||(def?'Return to caller (None)':'End'),cx,R.y,{},false);enter(end,R.out)}
-  else if(R.out?.dead){const end=shape('terminal',script.endLabel?script.endLabel+' (unreachable)':def?'Return (unreachable)':'End (unreachable)',cx,R.y,{},true);enter(end,R.out)}
+  let end=null;
+  if(R.out&&!R.out.dead){end=shape('terminal',script.endLabel||(def?'Return to caller (None)':'End'),cx,R.y,script.endSource||{},false);enter(end,R.out)}
+  else if(R.out?.dead){end=shape('terminal',script.endLabel?script.endLabel+' (unreachable)':def?'Return (unreachable)':'End (unreachable)',cx,R.y,{},true);enter(end,R.out)}
   const ns=nodes.slice(startIndex),es=edges.slice(edgeIndex);
   let maxX=Math.max(...ns.map(n=>n.x+n.w)),maxY=Math.max(...ns.map(n=>n.y+n.h)),minX=Math.min(...ns.map(n=>n.x));
   for(const e of es)for(const p of e.points){const q=locate(p);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);minX=Math.min(minX,q.x)}
-  return {start,ns,es,width:maxX-minX+80,height:maxY+60,shift:40-minX};
+  return {start,end,ns,es,width:maxX-minX+80,height:maxY+60,shift:40-minX};
  }
  // Make all sections on one diagram. Pack functions below or beside the main
  // program; named predefined-process shapes are references, not execution wires.
- const parts=project.scripts.map(s=>{const m=measure(s.statements);if(m.l+m.r>100000)throw Error('Nested branching is too wide for a single diagram. Try a smaller module.');return {script:s,...section(s)}});
- const area=parts.reduce((sum,p)=>sum+(p.width+64)*(p.height+85),0);
- const target=Math.max(1200,Math.max(...parts.map(p=>p.width+80)),Math.sqrt(area*1.7));
- let x=28,y=28,rowH=0,maxX=0,maxY=0,lastScreen=null;
- for(const part of parts){
-  if(x>28&&(x+part.width>target||project.language==='aia'&&lastScreen!==part.script.screen)){x=28;y+=rowH+85;rowH=0;}
-  lastScreen=part.script.screen;
-  const dx=x+part.shift,dy=y;
+ const aia=project.language==='aia';
+ const readySource={source:'aia_screen_ready',notes:['Conceptual screen scope: handlers become available when their events occur. This is not a polling loop or a code instruction.']};
+ const parts=project.scripts.map(s=>{
+  const m=measure(s.statements);if(m.l+m.r>100000)throw Error('Nested branching is too wide for a single diagram. Try a smaller module.');
+  const script=aia&&s.source==='aia_globals'?{...s,trigger:s.screen+' · Screen loads',endLabel:'Ready for events',endSource:readySource}:s;
+  return {script:s,...section(script)};
+ });
+ let x=28,y=28,rowH=0,maxX=0,maxY=0,appRoot=null,screenTrees=[];
+ function place(part,px,py){
+  const dx=px+part.shift,dy=py;
   for(const n of part.ns){n.x+=dx;n.y+=dy}
   for(const e of part.es)for(const q of e.points)if(!q.node){q.x+=dx;q.y+=dy}
-  groups.push({title:part.script.title,start:part.start.id});
-  x+=part.width+64;rowH=Math.max(rowH,part.height);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y+part.height);
+  maxX=Math.max(maxX,px+part.width);maxY=Math.max(maxY,py+part.height);
  }
+ if(!aia){
+  const area=parts.reduce((sum,p)=>sum+(p.width+64)*(p.height+85),0);
+  const target=Math.max(1200,Math.max(...parts.map(p=>p.width+80)),Math.sqrt(area*1.7));
+  for(const part of parts){
+   if(x>28&&x+part.width>target){x=28;y+=rowH+85;rowH=0;}
+   place(part,x,y);
+   x+=part.width+64;rowH=Math.max(rowH,part.height);maxX=Math.max(maxX,x);
+  }
+ }else{
+  // The connected application tree is a scope map, not a scheduler. Only the
+  // initial screen and its initialization chain have ordinary execution links.
+  // Dashed branches represent component event availability, named procedure
+  // definitions, or other screens when opened; they never execute in order.
+  const screens=[...new Set([...(project.screens||[]),...parts.map(p=>p.script.screen||'Screen1')])];
+  screens.sort((a,b)=>a==='Screen1'?-1:b==='Screen1'?1:0);
+  const multiple=screens.length>1,screenBase=multiple?132:24,appRail=36,spine=screenBase+14,colBase=screenBase+68;
+  const relation=(from,to,relationship,via=[],label='',arrow=true)=>{
+   const f=locate(from),t=locate(to);
+   if(!from.node&&!to.node&&f.x===t.x&&f.y===t.y)return;
+   edges.push({points:[from,...via,to].map(p=>({...p})),label,arrow,style:'listener',relationship,unreachable:false});
+  };
+  const screenGroups=[];
+  let nextScreenY=156;
+  for(const screen of screens){
+   const own=parts.filter(p=>(p.script.screen||'Screen1')===screen);
+   const init=own.find(p=>p.script.source==='aia_globals')||section({source:'aia_screen_setup',screen,trigger:screen+' · Screen loads',endLabel:'Ready for events',endSource:readySource,notes:['Screen scope. Screen1 is the initial screen; other screens load only when opened.'],statements:[]});
+   const children=own.filter(p=>p!==init);
+   // Events are shown before procedure definitions to keep the common case
+   // recognizable; the original script list and inspector indices stay intact.
+   children.sort((a,b)=>Number(!!a.script.definition)-Number(!!b.script.definition));
+   const combined=children.reduce((n,p)=>n+p.width+28,0);
+   const area=children.reduce((n,p)=>n+(p.width+28)*(p.height+65),0);
+   const target=Math.max(1050,...children.map(p=>p.width+28),children.length<=5&&combined<=2800?combined:Math.sqrt(area*1.7));
+   const rows=[];let row=[],rowWidth=0;
+   for(const child of children){
+    if(row.length&&rowWidth+child.width+28>target){rows.push(row);row=[];rowWidth=0}
+    row.push(child);rowWidth+=child.width+28;
+   }
+   if(row.length)rows.push(row);
+   const firstRow=rows[0]||[];
+   // Center the setup and ready gate above the first row's entry points.
+   let cx=colBase+W/2+40,tmpX=colBase,firstCenters=[];
+   for(const child of firstRow){firstCenters.push(tmpX+child.shift+child.start.x+child.start.w/2);tmpX+=child.width+28;}
+   if(firstCenters.length)cx=(firstCenters[0]+firstCenters.at(-1))/2;
+   const ready=init.end||init.start;
+   const initX=cx-init.shift-ready.x-ready.w/2;
+   place(init,initX,nextScreenY);
+   const setupTop=init.start.y;
+   const actualScreen=screen==='Screen1';
+   const info={screen,start:init.start.id,ready:ready.id,events:[],procedures:[],other:[]};
+   const firstSource=port(ready),sourcePos=locate(firstSource);
+   let rowY=sourcePos.y+40,previousRail=null;
+   for(let ri=0;ri<rows.length;ri++){
+    const entries=rows[ri];let px=colBase,rh=0;
+    for(const child of entries){place(child,px,rowY);px+=child.width+28;rh=Math.max(rh,child.height);}
+    const railY=rowY+12;
+    const points=entries.map(child=>({child,x:child.start.x+child.start.w/2})).sort((a,b)=>a.x-b.x);
+    // Every junction is explicit so branch rails and child links stay connected.
+    const origin=ri===0?sourcePos.x:spine;
+    const hub=P(origin,railY);
+    if(ri===0)relation(firstSource,hub,'availability',[],'',false);
+    else relation(previousRail,hub,'availability',[],'',false);
+    const next=ri<rows.length-1;
+    const anchorXs=[...new Set(points.map(p=>p.x).concat(next?[spine]:[]))];
+    for(const dir of [-1,1]){
+     let from=hub;
+     const xs=anchorXs.filter(a=>dir<0?a<origin:a>origin).sort((a,b)=>dir*(a-b));
+     for(const ax of xs){const p=P(ax,railY);relation(from,p,'availability',[],'',false);from=p;}
+    }
+    // Previous row spine ends exactly at the next row's horizontal origin.
+    previousRail=P(spine,railY);
+    for(const {child,x:entryX} of points){
+     const type=child.script.definition?'procedure-reference':child.script.source?.startsWith('aia_event:')?'event':'workspace-reference';
+     const group=type==='event'?info.events:type==='procedure-reference'?info.procedures:info.other;
+     group.push(child.start.id);
+     const label=type==='procedure-reference'?'Reference':'';
+     relation(P(entryX,railY),port(child.start,'top'),type,[],label,true);
+    }
+    rowY+=rh+42;
+   }
+   // The synthetic nodes don't replace actual source sections in sidebar.
+   screenGroups.push({screen,init,actualScreen,info});
+   screenTrees.push(info);
+   nextScreenY=Math.max(rowY+30,setupTop+init.height+90);
+  }
+  // Screen1 is the only unconditional startup screen. Other screen trees are
+  // accessible via a dashed side rail and are not presented as launch steps.
+  const first=screenGroups[0],firstEntry=locate(port(first.init.start,'top'));
+  appRoot=shape('terminal','App start',firstEntry.x,35,{source:'project',notes:['Conceptual App Inventor entry point. The initial Screen1 loads at launch. Other screen branches are references only.']});
+  if(first.actualScreen)wire(ep(port(appRoot)),port(first.init.start,'top'));
+  else relation(port(appRoot),port(first.init.start,'top'),'screen-availability',[],'When opened');
+  const others=screenGroups.slice(1);
+  if(others.length){
+   const from=port(appRoot,'left'),p=locate(from),rail=P(appRail,p.y);
+   relation(from,rail,'screen-availability',[],'',false);
+   let prior=rail;
+   for(const other of others){
+    const dest=port(other.init.start,'left'),t=locate(dest),hub=P(appRail,t.y);
+    relation(prior,hub,'screen-availability',[],'',false);
+    relation(hub,dest,'screen-availability',[],'When opened');prior=hub;
+   }
+  }
+  if(!screens.includes('Screen1'))warnings.push('Screen1 was not present. Screen entry links are conceptual; verify the initial screen in the original project.');
+  maxX=Math.max(maxX,...nodes.map(n=>n.x+n.w+45));maxY=Math.max(maxY,...nodes.map(n=>n.y+n.h+35));
+ }
+ // Preserve imported script order regardless of the tree's packing order.
+ for(const part of parts)groups.push({title:part.script.title,start:part.start.id});
  // Draw uncluttered source-level CALL references where they can be routed
  // without passing through another shape. Matching names remain the reference
  // in larger diagrams or when a dashed connector would obscure the chart.
@@ -366,7 +475,7 @@ function build(project,options={}){
  const width=Math.max(560,maxX),height=Math.max(580,maxY+30);
  if(nodes.length>2200||width>100000||height>100000)throw Error('The chart is too large to visualize. Try a smaller module or simplify the source.');
  if(nodes.length>140)warnings.push('Large program: the single editable slide may be difficult to read at normal presentation size. Zoom in or adjust shapes in the exported file.');
- return {title:project.title||'Complete Python program',nodes,edges,groups,width,height,classroom:true,python:py,warnings:[...new Set(warnings)]};
+ return {title:project.title||'Complete Python program',nodes,edges,groups,...(aia?{root:appRoot.id,screenTrees}:{}),width,height,classroom:true,python:py,warnings:[...new Set(warnings)]};
 }
 const api={read:parsePython,overview:build,logicalLines,truth};
 if(typeof module!=='undefined')module.exports=api;else root.PythonFlow=api;

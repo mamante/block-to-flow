@@ -297,7 +297,7 @@ async function readAia(input){
  return parseAiaScreens(entries.map(e=>({screen:e.screen,tree:xmlTree(e.xml)})));
 }
 function parseAiaScreens(screens){
- const warnings=new Set(['App Inventor handlers run independently when their events occur. Screen labels and dashed CALL references do not imply sequential execution. Review literal values before sharing; they may contain credentials or private data.']);
+ const warnings=new Set(['App Inventor handlers run independently when their events occur. Dashed screen, event and procedure links show scope or references, not sequential execution. Review literal values before sharing; they may contain credentials or private data.']);
  const budget={blocks:0,expressions:0},scripts=[];
  for(const {screen,tree} of screens){
   const ctx=makeContext('aia',screen,warnings,new Map(),budget),top=C(tree,'block').filter(b=>!off(b));

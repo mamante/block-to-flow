@@ -15,7 +15,7 @@ for(const id of staticIds)ids.set(id,new El(id));
 const doc={getElementById:id=>ids.get(id)||null,createElement:t=>new El(t),querySelector:()=>new El('workspace'),body:new El('body')};
 const E=require('../engine.js'),PY=require('../python-engine.js'),B=require('../block-platforms.js'),Q=require('../diagram-quality.js'),parse=require('./example-xml.cjs');
 const vrModel={language:'vr',scripts:[{title:'VR main',trigger:'Start',source:'pg_events_when_started',statements:[{kind:'statement',label:'Drive forward',source:'pg_drivetrain_drive'}]}],warnings:[]};
-const aiaModel={language:'aia',scripts:[{screen:'Screen1',title:'When Button.Click',trigger:'Screen1 · When Button.Click',source:'component_event',statements:[]}],warnings:[]};
+const aiaModel={language:'aia',scripts:[{screen:'Screen1',title:'When Button.Click',trigger:'Screen1 · When Button.Click',source:'aia_event:Button.Click',statements:[]}],warnings:[]};
 const mockB={...B,readVr:text=>{const d=JSON.parse(text);return d.workspace?B.parseVr(parse(d.workspace),d):vrModel},readAia:async()=>aiaModel,xmlTree:parse};
 const oldRead=E.read;E.read=text=>{const d=JSON.parse(text);return E.parseWorkspace(parse(d.workspace),d)};
 const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,DiagramQuality:Q,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
@@ -41,7 +41,7 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
  await vm.runInContext("openFile({name:'robot.vrblocks',size:100,text:async()=> '{}'})",ctx);
  assert.equal(ids.get('languageTag').textContent,'VR BLOCKS');assert(!ids.get('screenOption').hidden);
  await vm.runInContext("openFile({name:'counter.aia',size:100,arrayBuffer:async()=>new ArrayBuffer(100)})",ctx);
- assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');assert(ids.get('screenOption').hidden);assert(ids.get('chart').innerHTML.includes('Button.Click'));
+ assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');assert(ids.get('screenOption').hidden);assert(ids.get('chart').innerHTML.includes('Button.Click'));assert(ids.get('chart').innerHTML.includes('App start'));assert(ids.get('chart').innerHTML.includes('Ready for events'));assert(!ids.get('legendListener').hidden);
  ids.get('sample').value='vr_square';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'VR BLOCKS');
  ids.get('sample').value='aia_counter';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');
  await vm.runInContext("openFile({name:'bad.apk',size:100})",ctx);assert(!ids.get('inputError').hidden);
@@ -61,6 +61,13 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
    assert.equal(g.quality.counts.diagonals,0,key+' diagonal connector');
    assert.equal(g.quality.counts.outOfBounds,0,key+' bounds');
    assert.equal(g.quality.counts.text,0,key+' text fit');
+   if(key.startsWith('aia_')){
+    assert.equal(g.nodes.find(n=>n.id===g.root).label,'App start');
+    assert(g.screenTrees.length>0);assert(g.edges.some(e=>e.style==='listener'&&e.relationship==='event'));
+    assert(!ids.get('legendListener').hidden);
+    assert.equal(ids.get('legendListenerText').textContent,'Screen / event / reference link');
+    assert(ids.get('scriptDescription').textContent.includes('One application tree'));
+   }
    checked++;
   }}
  }

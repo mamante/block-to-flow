@@ -18,7 +18,7 @@ The historical ANSI X3.5-1970 publication, adopted in 1973 as FIPS PUB 24, provi
 
 ## Symbol meanings
 
-- **Oval:** start/end, event entry/handler completion, or procedure entry/return. The classroom tool retains ovals, an established modern convention, rather than enforcing the historical stadium proportions.
+- **Oval:** start/end, screen loading and readiness, event entry/handler completion, or procedure entry/return. The classroom tool retains ovals, an established modern convention, rather than enforcing the historical stadium proportions.
 - **Rectangle:** calculation, assignment, ordinary action, or other processing.
 - **Diamond:** a test that selects a path, including loop continuation. Explicit branches carry TRUE/FALSE or Yes/No labels; a literal endless loop does not invent a false exit. The compact V5 listener diamonds are a conceptual classroom depiction; Technical view uses event entry ovals.
 - **Parallelogram:** recognized input or output, including Python input/print and VEX print.
@@ -28,6 +28,10 @@ The historical ANSI X3.5-1970 publication, adopted in 1973 as FIPS PUB 24, provi
 - **Junction marker:** a small solid dot identifies an actual reconvergence; an unrelated line crossing does not represent a branch or shared execution. Do not use a data-merge symbol for a reconverging control-flow path.
 
 The purpose of color is emphasis, not a separate symbol language. Red loop-return paths are the default classroom convention and may be turned off. Technical view uses open arrowheads; the normal classroom view uses filled arrowheads for legibility. Historical proportions, arrow styles and full specialist symbol sets are not enforced.
+
+## App Inventor application tree
+
+Show one App start root, one screen-loading and initialization chain per screen, and a Ready for events oval within each screen scope. Connect Screen1 with a solid startup flowline; use dashed When opened references for other screens. Use dashed scope rails to event entry ovals and labeled Reference branches to procedures. These rails express availability, not decisions, chronological ordering, polling, or actual procedure calls. The Initialize handler remains an event entry. Solid flowlines inside each handler or procedure show its own control flow; actual decisions and loops retain the same notation as other platforms. The tree may wrap into rows for large projects, with continuous dashed rails connecting all rows.
 
 ## Layout acceptance principles
 
@@ -44,4 +48,4 @@ The purpose of color is emphasis, not a separate symbol language. Red loop-retur
 
 The browser-local checker reports shape overlaps, connector obstructions, diagonal segments, branch label collisions, decision exits to review, unexpected disconnected shapes, text-fit warnings, out-of-bounds elements and proper connector intersections. It attempts bounded orthogonal rerouting that preserves ports, branch labels, loop semantics and positions. It cannot guarantee optimal routing, detect every overlapping collinear connector, establish program correctness, simulate events, or guarantee a third-party font or Google Slides import. Very large diagrams have a bounded crossing scan and may require manual adjustment.
 
-Regression tests cover all four platforms, 14 built-in examples in both styles, routing around an obstruction, movement of shapes, matched connectors, preparation symbols and editable single-slide export. Private teaching materials and student work are not bundled with the public application.
+Regression tests cover all four platforms, 14 built-in examples in both styles, single- and multi-screen App Inventor trees, routing around an obstruction, movement of shapes, matched connectors, preparation symbols and editable single-slide export. Private teaching materials and student work are not bundled with the public application.

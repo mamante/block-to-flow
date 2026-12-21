@@ -40,7 +40,7 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 | Small solid junction dot | A genuine branch reconvergence, not an intersection of unrelated flowlines |
 | Predefined process | Named local function/subprocess or My Block |
 | Return arrow (red by default) | Repetition and return to a loop condition; color is optional |
-| Dashed listener connection | VEX independent event registration, not sequential execution |
+| Dashed listener connection | VEX event registration; App Inventor screen, event or procedure links, not sequential execution |
 | Dashed CALL reference | A source-level reference to a named function or procedure, not an execution path |
 | Dashed gray path or shape | Code identified as unreachable by supported static control-flow analysis |
 
@@ -52,7 +52,7 @@ The diagram defaults to a monochrome classroom appearance with red loop-back pat
 - Locate an event, screen, function, or procedure section in the sidebar.
 - Click a shape to see its source and conversion notes, then edit its text.
 - Drag shapes to rearrange the layout, zoom, fit, or expand the canvas.
-- Choose **Classroom** or **Technical** view. Technical includes individual commands, explicit conceptual iterator steps, and optional matching on-page connector pairs for long ordinary flowlines. It uses independent event entry ovals for V5, like App Inventor.
+- Choose **Classroom** or **Technical** view. Technical includes individual commands, explicit conceptual iterator steps, and optional matching on-page connector pairs for long ordinary flowlines. It uses independent event entry ovals for V5. Both App Inventor views use a connected application tree with dashed scope links and distinct event entry ovals.
 - Use **Check layout** to review overlaps, obstructed connectors, diagonal segments, label placement, decision exits, disconnected shapes, text fit, canvas bounds, and connector crossings. **Improve connectors** tries bounded orthogonal re-routing while retaining shape positions, labels, branch meanings, and endpoint attachments.
 - Changing structural diagram options regenerates the chart and discards manual changes. Changing color options or improving connectors does not reset edited shapes. Export before leaving the page.
 
@@ -130,16 +130,17 @@ Upload a source project exported as an `.aia` archive. The converter extracts ea
 
 | Concept | Representation |
 | --- | --- |
-| Global variables | Named screen initialization section |
-| Component events | Separate entry ovals, such as Screen1 · When Button.Click |
+| App startup | One App start oval, with a solid path to Screen1 when present |
+| Global variables | Screen loading and initialization, followed by a Ready for events oval |
+| Component events | Dashed branches from Ready for events to entry ovals, such as Screen1 · When Button.Click |
 | Component methods and properties | Actions and expressions with component and member names |
 | Conditions, else-if, and else | Decision diamonds with TRUE/FALSE branches |
 | While, for each, and range loops | Loop checks and red return paths; Technical view includes implicit iteration steps |
-| Procedures, return values, and calls | Named procedure sections and source-level call references |
+| Procedures, return values, and calls | Labeled Reference branches to named procedures; source-level CALL references where space permits |
 | Local variables, lists, dictionaries, and text | Supported actions and readable expressions; unfamiliar blocks flagged |
-| Multiple screens | Screen-labeled sections on the same complete diagram |
+| Multiple screens | Connected screen subtrees; dashed When opened links to noninitial screens |
 
-**Events run independently.** Button clicks, timers, and other handlers are depicted as separate entry points, not as a fabricated chronological sequence. Changing screens is shown as an action, not a simulated cross-screen execution trace. Component extensions, less common control blocks, asynchronous behavior, and other advanced features may require manual review; unsupported nested logic is explicitly flagged rather than represented as a completed flowchart.
+**One connected application tree, not a sequential execution trace.** The solid startup path leads to Screen1, global declarations initialize as each screen loads, and the Ready for events oval introduces dashed branches to handlers and procedure definitions. A screen’s Initialize event is still represented as an event, not an invented polling loop. Solid arrows within each handler, decisions with TRUE/FALSE labels, and loop returns represent source control flow. Other screens are connected as When opened references; a screen-opening action is not a simulated cross-screen execution trace. Procedures run only when called. Component extensions, less common control blocks, asynchronous behavior, and other advanced features may require manual review; unsupported nested logic is explicitly flagged rather than represented as a completed flowchart.
 
 App Inventor archive limits: 50 MB file, up to 32 Blocks workspaces, 2 MB per workspace and 8 MB total uncompressed Blocks text. Standard stored and DEFLATE ZIP entries are supported. Compressed projects require a current browser with raw DEFLATE decompression support. Encrypted or ZIP64 archives are not supported. Check literal values and comments for credentials or other private data before sharing exported diagrams.
 
@@ -196,7 +197,7 @@ Google Slides import was verified with the original Blocks export; the expanded 
 | `pptx.js` / `pptx-base.js` | Native editable PowerPoint generation |
 | `tests/engine.test.cjs` | Blocks layout and export regression tests |
 | `tests/python-engine.test.cjs` | Original Python control-flow, layout, and editable-export checks |
-| `tests/block-platforms.test.cjs` | VR and App Inventor control flow, independent sections, editable export, ZIP reading and safety tests |
+| `tests/block-platforms.test.cjs` | VR and App Inventor control flow, connected application trees, editable export, ZIP reading and safety tests |
 | `tests/diagram-quality.test.cjs` | Geometry, manual moves, symbol fitting, semantic endpoint preservation, paired connectors and native export |
 | `tests/ui-smoke.test.cjs` / `tests/example-xml.cjs` | Dependency-free interaction smoke test for 14 examples in both styles, using a controlled test XML adapter |
 
