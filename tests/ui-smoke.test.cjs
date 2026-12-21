@@ -30,6 +30,18 @@ const slideXml=g=>{
 };
 const verifyLoopFill=(g,enabled,mono)=>{
  const svg=ids.get('chart').innerHTML,exported=vm.runInContext('svgString()',ctx),ppt=slideXml(g);
+ // Loop returns should use the same thin line weight as ordinary connectors.
+ for(const markup of [svg,exported]){
+  const paths=[...markup.matchAll(/<polyline\b[^>]*>/g)].map(m=>m[0]);
+  assert(paths.length>0);
+  assert(paths.every(line=>line.includes('stroke-width="1.7"')));
+  const redReturns=g.edges.filter(e=>e.style==='loop'&&!e.unreachable&&enabled&&E.displayPoints(g,e).length>1);
+  assert.equal(paths.filter(line=>line.includes('stroke="#d8252e"')).length,redReturns.length);
+ }
+ const weights=[...ppt.matchAll(/<p:cxnSp>[\s\S]*?<a:ln w="(\d+)"/g)].map(m=>m[1]);
+ assert(weights.length>0);
+ assert.equal(new Set(weights).size,1,'editable loop connectors use ordinary line weight');
+
  for(const [i,n] of g.nodes.entries()){
   if(n.kind!=='decision')continue;
   const highlighted=enabled&&!n.unreachable&&['loop','python-loop'].includes(n.variant);
