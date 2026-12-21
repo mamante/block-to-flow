@@ -18,7 +18,7 @@ The historical ANSI X3.5-1970 publication, adopted in 1973 as FIPS PUB 24, provi
 
 ## Symbol meanings
 
-- **Rounded rectangle (terminator):** start/end, screen loading and readiness, event entry/handler completion, or procedure entry/return. Moderately rounded corners distinguish terminators from square-corner process rectangles; matching on-page connectors remain circles.
+- **Capsule-shaped terminator:** start/end, screen loading and readiness, event entry/handler completion, or procedure entry/return. Straight top and bottom edges with fully rounded ends distinguish terminators from square-corner process rectangles and ellipses; matching on-page connectors remain circles.
 - **Rectangle:** calculation, assignment, ordinary action, or other processing.
 - **Diamond:** a test that selects a path, including loop continuation. Explicit branches carry TRUE/FALSE or Yes/No labels; a literal endless loop does not invent a false exit. The compact V5 listener diamonds are a conceptual classroom depiction; Technical view uses event entry terminators.
 - **Parallelogram:** recognized input or output, including Python input/print and VEX print.

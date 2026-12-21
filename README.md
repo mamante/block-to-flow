@@ -31,7 +31,7 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 
 | Symbol | Purpose |
 | --- | --- |
-| Rounded rectangle (terminator) | Start, end, event or function entry, or return |
+| Capsule-shaped terminator | Start, end, event or function entry, or return |
 | Rectangle | Process, assignment, or action |
 | Diamond | Decision, sensor condition, or loop check |
 | Parallelogram | Recognized Python input/output or supported VEX output |

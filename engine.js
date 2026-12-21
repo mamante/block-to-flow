@@ -99,8 +99,8 @@ function parseWorkspace(tree,data={}){
  return {scripts,warnings:[...warning],version:data.fileFormat||'',devices:data.robotConfig?.map(x=>x.name)||[]};
 }
 const W=290,GAP=38, joinGap=32;
-// Shared terminator corner radius as a fraction of the shorter side.
-const TERMINAL_ROUNDING=.18;
+// Half the shorter side gives a capsule with fully rounded ends.
+const TERMINAL_ROUNDING=.5;
 function wrap(text,max=32){const lines=[];for(const p of String(text).split('\n')){let line='';for(let w of p.split(/\s+/)){while(w.length>max){if(line){lines.push(line);line=''}lines.push(w.slice(0,max));w=w.slice(max)}if(!w)continue;if(line&&line.length+w.length+1>max){lines.push(line);line=w}else line+=(line?' ':'')+w}lines.push(line)}return lines}
 // Shared, conservative text metrics for native shapes and SVG. These are not
 // font rasterization; they allow predictable fitting without external fonts.

@@ -37,7 +37,7 @@ const pairRaw=new TextDecoder().decode(P.build([long],{mono:true}));assert(pairR
 const roundRaw=new TextDecoder().decode(P.build([g],{mono:true}));
 const terminalShapes=[...roundRaw.matchAll(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*?<\/p:sp>/g)].map(m=>m[0]).filter(x=>x.includes('name="terminal: '));
 assert.equal(terminalShapes.length,3);
-assert(terminalShapes.every(x=>x.includes('prst="roundRect"')&&x.includes('name="adj" fmla="val 18000"')));
+assert(terminalShapes.every(x=>x.includes('prst="roundRect"')&&x.includes('name="adj" fmla="val 50000"')));
 assert(roundRaw.includes('<a:stCxn id="2" idx="2"/>'));
 assert(roundRaw.includes('<a:endCxn id="4" idx="0"/>'));
 assert(pairRaw.includes('<a:stCxn id="5" idx="4"/>')||pairRaw.includes('<a:stCxn id="4" idx="4"/>'));
