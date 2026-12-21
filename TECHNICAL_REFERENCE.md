@@ -98,9 +98,15 @@ App Inventor archive limits: 50 MB file, up to 32 Blocks workspaces, 2 MB per wo
 
 | Format | Purpose |
 | --- | --- |
-| PowerPoint (`.pptx`) | A single editable slide containing the whole flowchart, with native shapes, text, line segments, and connectors. |
+| PowerPoint (`.pptx`) | A single editable slide containing the whole flowchart, with native shapes, text, straight connectors, and native adjustable elbow connectors. |
 | SVG (`.svg`) | A scalable vector image. |
 | PNG (`.png`) | A raster image suitable for documents and classroom submissions. |
+
+### Native elbow connectors
+
+The exporter uses native DrawingML elbow connectors with two to five orthogonal legs. Adjustable bend coordinates preserve routing, including return lanes outside the endpoints’ bounding box. Shape-connected ends retain native attachment-site references; arrowheads appear only at the intended end of each flowline. Longer routes or paths with a zero endpoint span may need multiple connector objects so their geometry is not shortened or distorted. Shared branch junctions and separate return labels remain distinct editable elements.
+
+The connector geometry is regression-tested. Example exports were also rendered in LibreOffice Impress to check that the Python and V5 loop paths and arrowheads were preserved. Google Slides and Google Drawings may import or reroute native connectors differently; review their attachment points and formatting after import.
 
 ### Google Slides and Google Drawings
 
@@ -126,6 +132,7 @@ Google Slides import was verified with the original Blocks export; the expanded 
 | `tests/engine.test.cjs` | Blocks layout and export regression tests |
 | `tests/python-engine.test.cjs` | Original Python control-flow, layout, and editable-export checks |
 | `tests/block-platforms.test.cjs` | VR and App Inventor control flow, connected application trees, editable export, ZIP reading and safety tests |
+| `tests/native-connectors.test.cjs` | Native preset geometry, rotation, flip, bend adjustments, route partitioning, and shape attachments |
 | `tests/diagram-quality.test.cjs` | Geometry, manual moves, symbol fitting, semantic endpoint preservation, paired connectors and native export |
 | `tests/ui-smoke.test.cjs` / `tests/example-xml.cjs` | Dependency-free interaction smoke test for 14 examples in both styles, using a controlled test XML adapter |
 
@@ -156,6 +163,7 @@ node tests/engine.test.cjs
 node tests/python-engine.test.cjs
 node tests/block-platforms.test.cjs
 node tests/diagram-quality.test.cjs
+node tests/native-connectors.test.cjs
 node tests/ui-smoke.test.cjs
 ```
 

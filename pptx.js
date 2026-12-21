@@ -19,6 +19,73 @@ function zip(entries){
  const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,central.length,true);ev.setUint16(10,central.length,true);ev.setUint32(12,total,true);ev.setUint32(16,offset,true);
  const out=new Uint8Array(offset+total+22);let o=0;for(const p of [...parts,...central,end]){out.set(p,o);o+=p.length}return out;
 }
+// DrawingML elbow presets have two to five orthogonal legs and adjustable
+// bend positions. Negative / >100% guides preserve lanes outside the endpoint
+// bounding box (especially loop returns). Use a 90-degree transform when
+// the first leg is vertical. Never replace a routed detour with a shortcut.
+const EPS=1e-6;
+const axis=(a,b)=>Math.abs(a.y-b.y)<EPS?'h':Math.abs(a.x-b.x)<EPS?'v':'d';
+const same=(a,b)=>Math.abs(a.x-b.x)<EPS&&Math.abs(a.y-b.y)<EPS;
+function cleanRoute(points){
+ const out=[];
+ for(const p of points){
+  if(out.length&&same(out.at(-1),p))continue;
+  const a=out.at(-2),b=out.at(-1);
+  if(a&&b&&axis(a,b)===axis(b,p)&&axis(a,b)!=='d'&&
+   (b.x-a.x)*(p.x-b.x)+(b.y-a.y)*(p.y-b.y)>0)out.pop();
+  out.push(p);
+ }return out;
+}
+function nativeGeometry(points){
+ const ps=cleanRoute(points),legs=ps.length-1;
+ if(legs<1||legs>5)return null;
+ const a=ps[0],b=ps.at(-1),dx=b.x-a.x,dy=b.y-a.y;
+ const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+ if(legs===1)return {prst:'line',x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(dx),h:Math.abs(dy),attrs:(dx<0?' flipH="1"':'')+(dy<0?' flipV="1"':''),adj:[]};
+ // A zero endpoint span cannot describe an out-and-back excursion using
+ // preset guides. Partition such a path instead of collapsing the route.
+ if(Math.abs(dx)<.01||Math.abs(dy)<.01)return null;
+ const directions=ps.slice(1).map((p,i)=>axis(ps[i],p));
+ if(directions.some((d,i)=>d==='d'||i&&d===directions[i-1]))return null;
+ const vertical=directions[0]==='v',w=Math.abs(vertical?dy:dx),h=Math.abs(vertical?dx:dy);
+ const local=p=>vertical?{x:(p.y-a.y)*Math.sign(dy),y:(p.x-a.x)*Math.sign(dx)}:{x:(p.x-a.x)*Math.sign(dx),y:(p.y-a.y)*Math.sign(dy)};
+ const q=ps.map(local),adj=[];
+ if(legs>=3)adj.push(Math.round(q[1].x/w*100000));
+ if(legs>=4)adj.push(Math.round(q[2].y/h*100000));
+ if(legs>=5)adj.push(Math.round(q[3].x/w*100000));
+ if(adj.some(v=>!Number.isFinite(v)||Math.abs(v)>2147483647))return null;
+ // Rotation is clockwise in the slide coordinate system, after local flips.
+ const attrs=(vertical?' rot="5400000"':'')+((vertical?dy:dx)<0?' flipH="1"':'')+((vertical?dx>0:dy<0)?' flipV="1"':'');
+ return {prst:'bentConnector'+legs,x:cx-w/2,y:cy-h/2,w,h,attrs,adj};
+}
+function connectorParts(points){
+ const ps=cleanRoute(points);if(ps.length<2)return [];
+ const native=nativeGeometry(ps);if(native)return [{...native,points:ps}];
+ // Native presets cannot represent an arbitrary number of turns or an
+ // excursion with a zero endpoint span. Split only as much as necessary.
+ // Midpoints let a U-shaped route become two elbows rather than three lines.
+ const candidates=[ps[0]];
+ for(let i=1;i<ps.length;i++){
+  const a=ps[i-1],b=ps[i];
+  candidates.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2},b);
+ }
+ const n=candidates.length,dp=Array(n);dp[n-1]={cost:0,next:n};
+ for(let i=n-2;i>=0;i--){
+  for(let j=i+1;j<Math.min(n,i+12);j++){
+   const route=candidates.slice(i,j+1),g=nativeGeometry(route);if(!g||!dp[j])continue;
+   const cost=100+(g.prst==='line'?1:0)+dp[j].cost;
+   if(!dp[i]||cost<dp[i].cost)dp[i]={cost,next:j,part:{...g,points:cleanRoute(route)}};
+  }
+ }
+ const parts=[];for(let i=0;i<n-1;){const step=dp[i];if(!step)throw Error('Cannot represent connector route.');parts.push(step.part);i=step.next;}
+ return parts;
+}
+function connectionIndex(n,side){
+ // Input/output presets have six sites; choose the center of each horizontal
+ // edge (not the second, offset top/bottom site). Ellipses have eight sites.
+ const sites=n.kind==='io'?{top:1,left:2,bottom:4,right:5}:n.kind==='connector'?{top:0,left:2,bottom:4,right:6}:{top:0,left:1,bottom:2,right:3};
+ return sites[side]??0;
+}
 function build(graphs,{mono=false,project='Code to Flow'}={}){
  if(!graphs.length)throw Error('No charts to export.');
  const engine=root.FlowEngine||require('./engine.js');
@@ -43,12 +110,18 @@ function build(graphs,{mono=false,project='Code to Flow'}={}){
   const lines=[];
   for(const edge of g.edges){
    const ps=engine.displayPoints(g,edge);
-   for(let i=1;i<ps.length;i++){
-    const a=ps[i-1],b=ps[i],first=i===1,last=i===ps.length-1;
-    const xa=a.x+offsetX,ya=a.y+offsetY,xb=b.x+offsetX,yb=b.y+offsetY;
-    const flip=(xb<xa?' flipH="1"':'')+(yb<ya?' flipV="1"':'');
-    const anchor=(q,which)=>{if(!q.node)return '';const n=g.nodes.find(n=>n.id===q.node);const idx=((n.kind==='connector')?{top:0,left:2,bottom:4,right:6}:{top:0,left:1,bottom:2,right:3})[q.side]??0;return '<a:'+which+'Cxn id="'+nodeIds[q.node]+'" idx="'+idx+'"/>';};
-    lines.push('<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+sid+++'" name="Flow connector"/><p:cNvCxnSpPr>'+(first?anchor(edge.points[0],'st'):'')+(last?anchor(edge.points[edge.points.length-1],'end'):'')+'</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>'+xfrm(Math.min(xa,xb),Math.min(ya,yb),Math.abs(xb-xa),Math.abs(yb-ya),flip)+'<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="'+Math.max(12700,emu(1.5))+'">'+solid(engine.edgeColor(edge,mono))+(edge.style==='listener'||edge.style==='call'||edge.unreachable?'<a:prstDash val="dash"/>':'')+(last&&engine.arrowEnd(g,edge)?'<a:tailEnd type="'+(g.technical?'arrow':'triangle')+'" w="med" len="med"/>':'')+'</a:ln></p:spPr></p:cxnSp>');
+   // Match the actual native parallelogram sites, not the browser's fixed
+   // 20px slant. Center-top and center-bottom are already aligned.
+   for(const [i,ref] of [[0,edge.points[0]],[ps.length-1,edge.points.at(-1)]]){
+    if(!ps[i]||!ref?.node)continue;
+    const n=g.nodes.find(n=>n.id===ref.node);
+    if(n?.kind==='io'&&(ref.side==='left'||ref.side==='right'))ps[i].x=n.x+n.w*(ref.side==='left'?.1:.9);
+   }
+   const parts=connectorParts(ps);
+   const anchor=(q,which)=>{if(!q.node)return '';const n=g.nodes.find(n=>n.id===q.node);return '<a:'+which+'Cxn id="'+nodeIds[q.node]+'" idx="'+connectionIndex(n,q.side)+'"/>';};
+   for(const [i,part] of parts.entries()){
+    const first=i===0,last=i===parts.length-1,adjust=part.adj.map((v,j)=>'<a:gd name="adj'+(j+1)+'" fmla="val '+v+'"/>').join('');
+    lines.push('<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+sid+++'" name="'+(part.prst==='line'?'Flow connector':'Elbow connector')+'"/><p:cNvCxnSpPr>'+(first?anchor(edge.points[0],'st'):'')+(last?anchor(edge.points.at(-1),'end'):'')+'</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>'+xfrm(part.x+offsetX,part.y+offsetY,part.w,part.h,part.attrs)+'<a:prstGeom prst="'+part.prst+'"><a:avLst>'+adjust+'</a:avLst></a:prstGeom><a:ln w="'+Math.max(12700,emu(1.5))+'">'+solid(engine.edgeColor(edge,mono))+(edge.style==='listener'||edge.style==='call'||edge.unreachable?'<a:prstDash val="dash"/>':'')+(last&&engine.arrowEnd(g,edge)?'<a:tailEnd type="'+(g.technical?'arrow':'triangle')+'" w="med" len="med"/>':'')+'</a:ln></p:spPr></p:cxnSp>');
    }
    for(const l of engine.edgeLabels(g,edge)){const p=l.position,w=Math.max(80,l.text.length*8+12);lines.push(label(l.kind==='loop'?'Loop back label':'Branch label',p.x+offsetX-w/2,p.y+offsetY-10,w,22,[l.text],13,true,engine.edgeColor(edge,mono)))}
   }
@@ -72,5 +145,5 @@ function build(graphs,{mono=false,project='Code to Flow'}={}){
  return zip(entries);
 }
 root.FlowPptx={build};
-if(typeof module!=='undefined')module.exports={build};
+if(typeof module!=='undefined')module.exports={build,connectorParts,connectionIndex};
 })(typeof window!=='undefined'?window:globalThis);

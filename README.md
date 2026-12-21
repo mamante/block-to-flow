@@ -78,7 +78,7 @@ The website supports this workflow; students still need to design, program, test
 
 | Format | Purpose |
 | --- | --- |
-| PowerPoint (`.pptx`) | The entire flowchart on one editable slide, using native shapes, text, and connectors |
+| PowerPoint (`.pptx`) | The entire flowchart on one editable slide, using native shapes, text, straight connectors, and adjustable elbow connectors |
 | SVG (`.svg`) | Scalable vector image |
 | PNG (`.png`) | Image for classroom documents, presentations, and submissions |
 
@@ -89,7 +89,7 @@ The website supports this workflow; students still need to design, program, test
 3. Review imported shapes, formatting, connector attachments, and text sizes; make changes as needed.
 4. If using Google Drawings, try selecting the objects in Slides and copying them into a Drawing.
 
-The PowerPoint export preserves native editable diagram elements rather than flattening the chart into an image. Google Slides import and copy/paste into Google Drawings can vary, especially for large diagrams. Verify imported formatting before submitting or sharing a final diagram. Google Slides import was verified for the original V5 Blocks export; the expanded workflows and Google Drawings transfer require further classroom verification.
+The PowerPoint export preserves native editable diagram elements rather than flattening the chart into an image. Routed flowlines use native adjustable elbow connectors whenever the route fits a single preset; unusually complex routes may use several connected sections to preserve the original path. Google Slides import and copy/paste into Google Drawings can vary, especially for large diagrams. Verify imported formatting before submitting or sharing a final diagram. Google Slides import was verified for the original V5 Blocks export; the expanded workflows and Google Drawings transfer require further classroom verification.
 
 ## Classroom Connections
 

@@ -41,6 +41,13 @@ const verifyLoopFill=(g,enabled,mono)=>{
  const weights=[...ppt.matchAll(/<p:cxnSp>[\s\S]*?<a:ln w="(\d+)"/g)].map(m=>m[1]);
  assert(weights.length>0);
  assert.equal(new Set(weights).size,1,'editable loop connectors use ordinary line weight');
+ if(enabled){
+  const expected=g.edges.filter(e=>e.style==='loop'&&!e.unreachable);
+  const red=[...ppt.matchAll(/<p:cxnSp>[\s\S]*?<\/p:cxnSp>/g)].map(x=>x[0]).filter(x=>x.includes('val="d8252e"'));
+  assert.equal(red.length,expected.length,'one native connector for each built-in loop');
+  assert(red.every(x=>x.includes('prst="bentConnector')),'loop returns use native elbow presets');
+ }
+
 
  for(const [i,n] of g.nodes.entries()){
   if(n.kind!=='decision')continue;
