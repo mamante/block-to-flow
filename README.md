@@ -4,7 +4,7 @@
 
 **Live Website:** https://mamante.github.io/block-to-flow/
 
-Code to Flow (formerly Block to Flow) is an educational browser-based converter for VEXcode V5 Blocks and Python. The existing repository and GitHub Pages address are retained so existing classroom links continue working.
+Code to Flow (formerly Block to Flow) is an educational browser-based converter for VEXcode V5 Blocks, VEXcode VR, Python, and MIT App Inventor. The existing repository and GitHub Pages address are retained so existing classroom links continue working.
 
 ## About This Project
 
@@ -19,11 +19,13 @@ Code to Flow helps students connect a saved program with the sequence, decisions
 | Input | How to use it |
 | --- | --- |
 | VEXcode V5 Blocks | Upload a native `.v5blocks` project saved in VEXcode V5. |
+| VEXcode VR Blocks | Upload a native `.vrblocks` project saved in VEXcode VR. |
+| MIT App Inventor | Export the source project as an `.aia` file and upload it. Every screen’s Blocks workspace is included in one diagram. |
 | Python file | Upload a plain-text `.py` program. |
 | Pasted Python | Select **Paste Python code**, enter or paste source code, and generate the flowchart. |
-| Built-in examples | Explore original robotics and Python examples without uploading a file. |
+| Built-in examples | Explore original robotics, Python, and App Inventor examples without uploading a file. |
 
-Plain Python copied from VEXcode is supported through the Python input. Native VEXcode Python project containers, VEXcode VR Blocks files, C++, and other languages are not supported in this release.
+Plain Python copied from VEXcode is supported through the Python input. Native VEXcode Python project containers, compiled Android APKs, C++, and other languages are not supported. Export or copy the original source instead.
 
 ### Flowchart notation
 
@@ -36,15 +38,15 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 | Predefined process | Named local function/subprocess or My Block |
 | Red return arrow | Repetition and return to a loop condition |
 | Dashed listener connection | VEX independent event registration, not sequential execution |
-| Dashed CALL reference | A source-level reference to a named Python function, not an execution path |
-| Dashed gray path or shape | Python code identified as unreachable by conservative literal/control-flow analysis |
+| Dashed CALL reference | A source-level reference to a named function or procedure, not an execution path |
+| Dashed gray path or shape | Code identified as unreachable by supported static control-flow analysis |
 
 The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling is optional.
 
 ### Diagram workspace
 
 - View the complete program on one flowchart.
-- Locate an event or function section in the sidebar.
+- Locate an event, screen, function, or procedure section in the sidebar.
 - Click a shape to see its source and conversion notes, then edit its text.
 - Drag shapes to rearrange the layout, zoom, fit, or expand the canvas.
 - Choose Classroom or Detailed view. Changing the diagram options regenerates the chart and discards manual changes; export before leaving the page.
@@ -81,6 +83,36 @@ The Blocks converter organizes executable event stacks into one diagram. The Cla
 
 Motor commands, waits, screen operations, comments, fixed repeats, and events have been tested against development projects. Conditionals, forever loops, repeat-until loops, and custom blocks have initial support and require further native-project testing. Unsupported blocks are flagged and detached stacks are ignored with a conversion note. The chart describes program structure, not robot simulation or an execution schedule.
 
+## VEXcode VR Blocks Support
+
+Upload `.vrblocks` projects from VEXcode VR. The dedicated parser reads the VR Blocks workspace, including older and newer project formats, rather than treating virtual robot commands as V5 motor commands.
+
+- Drivetrain movement, turns, velocity, waits, pen commands, and supported print operations
+- Bumper, distance, optical, timer, and other sensor expressions (unrecognized expressions retain their block type for review)
+- Variables, comparisons, Boolean expressions, decisions, counted repeats, repeat-until, and forever loops
+- My Blocks definitions and named calls, with procedure bodies on the same canvas
+
+VR classroom view omits display formatting; Detailed view preserves individual supported commands and makes implicit repeat-counter steps visible. The program is not simulated on a virtual playground. Unrecognized commands and detached stacks generate conversion notes.
+
+## MIT App Inventor Support
+
+Upload a source project exported as an `.aia` archive. The converter extracts each screen's `.bky` Blocks workspace in the browser. It does not process the Designer layout, images, sounds, or other bundled assets.
+
+| Concept | Representation |
+| --- | --- |
+| Global variables | Named screen initialization section |
+| Component events | Separate entry ovals, such as Screen1 · When Button.Click |
+| Component methods and properties | Actions and expressions with component and member names |
+| Conditions, else-if, and else | Decision diamonds with TRUE/FALSE branches |
+| While, for each, and range loops | Loop checks and red return paths; Detailed view includes implicit iteration steps |
+| Procedures, return values, and calls | Named procedure sections and source-level call references |
+| Local variables, lists, dictionaries, and text | Supported actions and readable expressions; unfamiliar blocks flagged |
+| Multiple screens | Screen-labeled sections on the same complete diagram |
+
+**Events run independently.** Button clicks, timers, and other handlers are depicted as separate entry points, not as a fabricated chronological sequence. Changing screens is shown as an action, not a simulated cross-screen execution trace. Component extensions, less common control blocks, asynchronous behavior, and other advanced features may require manual review; unsupported nested logic is explicitly flagged rather than represented as a completed flowchart.
+
+App Inventor archive limits: 50 MB file, up to 32 Blocks workspaces, 2 MB per workspace and 8 MB total uncompressed Blocks text. Standard stored and DEFLATE ZIP entries are supported. Compressed projects require a current browser with raw DEFLATE decompression support. Encrypted or ZIP64 archives are not supported. Check literal values and comments for credentials or other private data before sharing exported diagrams.
+
 ## Editable Diagram Export
 
 | Format | Purpose |
@@ -96,7 +128,7 @@ Motor commands, waits, screen operations, comments, fixed repeats, and events ha
 3. Review the imported formatting, connector attachments, and text sizes. Edit individual shapes and labels as needed.
 4. To use Google Drawings, try copying the diagram objects from Slides into a new Drawing. This separate copy/paste workflow still requires classroom verification.
 
-Google Slides import was verified with the original Blocks export; the expanded Python workflow and transfer to Google Drawings require additional live classroom verification. Very large diagrams are sized to fit on one slide and may need resizing or zooming for comfortable reading.
+Google Slides import was verified with the original Blocks export; the expanded Python, VR, and App Inventor workflows and transfer to Google Drawings require additional live classroom verification. Very large diagrams are sized to fit on one slide and may need resizing or zooming for comfortable reading.
 
 ## Learning Workflow
 
@@ -127,19 +159,21 @@ Google Slides import was verified with the original Blocks export; the expanded 
 | `index.html` / `style.css` | Project input, workspace, inspector and slate/green branding |
 | `engine.js` | VEXcode V5 Blocks parser and flowchart engine; shared layout and rendering helpers |
 | `python-engine.js` | Browser-local bounded Python source analysis and diagram layout |
+| `block-platforms.js` | VEXcode VR and App Inventor Blocks import, bounded local ZIP reading, and shared structured diagrams |
 | `app.js` | File/paste input, examples, diagram editing, preview and image export |
 | `pptx.js` / `pptx-base.js` | Native editable PowerPoint generation |
 | `tests/engine.test.cjs` | Blocks layout and export regression tests |
 | `tests/python-engine.test.cjs` | Original Python control-flow, layout, and editable-export checks |
-| `tests/ui-smoke.test.cjs` | Dependency-free interaction smoke tests for the two input modes |
+| `tests/block-platforms.test.cjs` | VR and App Inventor control flow, independent sections, editable export, ZIP reading and safety tests |
+| `tests/ui-smoke.test.cjs` | Dependency-free interaction smoke tests for all four environments |
 
 The icon is hosted in the shared [Web Assets repository](https://github.com/mamante/web-assets/tree/main/block-to-flow). The converter itself does not depend on the icon loading.
 
 ## Privacy and Technical Architecture
 
-The website is static and hosted on GitHub Pages. Both analysis engines and all export generation run in the user's browser. No account, server processing, AI service, build step, or external code execution is required. The converter never runs uploaded Python source.
+The website is static and hosted on GitHub Pages. All analysis engines and export generation run in the user's browser. No account, server processing, AI service, build step, or external code execution is required. The converter never executes uploaded code or starts the uploaded app. App Inventor archives are unpacked locally; only Blocks workspaces are decoded.
 
-Python source is limited to 300,000 characters and 1,200 logical statements, with additional diagram and nesting limits. VEXcode Blocks projects are limited to 8 MB and 2,500 blocks. Large programs are better explored a module at a time when readability matters.
+Python source is limited to 300,000 characters and 1,200 logical statements, with additional diagram and nesting limits. VEXcode Blocks files are limited to 8 MB; the VR and App Inventor parsers also limit executable blocks to 2,500 and bound XML nesting and expressions. Large programs are better explored a module at a time when readability matters.
 
 Built-in examples and public regression tests are original synthetic programs. Private instructional solutions, student work, and uploaded files are not bundled with the public tool.
 
@@ -158,10 +192,11 @@ With Node.js installed:
 ```bash
 node tests/engine.test.cjs
 node tests/python-engine.test.cjs
+node tests/block-platforms.test.cjs
 node tests/ui-smoke.test.cjs
 ```
 
-Before publication, check both upload formats, Python paste/error handling, diagram options, editing, exported files, and browser appearance at desktop and Chromebook sizes. The smoke tests use a minimal test DOM and do not replace live browser or Google Slides acceptance testing.
+Before publication, check all four upload formats, Python paste/error handling, diagram options, editing, exported files, and browser appearance at desktop and Chromebook sizes. The smoke tests use a minimal test DOM and do not replace live browser or Google Slides acceptance testing.
 
 ## About the Developer
 
@@ -175,9 +210,11 @@ Created for **Mike Amante** to support robotics instruction, computational think
 
 - **[Visit Code to Flow](https://mamante.github.io/block-to-flow/)**
 - [Open VEXcode V5](https://codev5.vex.com/)
+- [Open VEXcode VR](https://vr.vex.com/)
+- [Open MIT App Inventor](https://ai2.appinventor.mit.edu/)
 - [VEXcode VR Drawing Lab](https://mamante.github.io/vexcode-vr-drawing-lab/)
 - [VEXcode VR Castle Crasher Lab](https://mamante.github.io/vexcode-vr-castle-crasher-lab/)
 
 ---
 
-*Developed as an independent classroom resource to support algorithm design, computational thinking, robotics programming, and technical communication. Not affiliated with or endorsed by VEX Robotics, Project Lead The Way, or Google.*
+*Developed as an independent classroom resource to support algorithm design, computational thinking, robotics programming, and technical communication. Not affiliated with or endorsed by VEX Robotics, Project Lead The Way, MIT App Inventor, or Google.*

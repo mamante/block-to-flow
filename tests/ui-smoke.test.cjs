@@ -13,9 +13,12 @@ class El{
 }
 for(const id of staticIds)ids.set(id,new El(id));
 const doc={getElementById:id=>ids.get(id)||null,createElement:t=>new El(t),querySelector:()=>new El('workspace'),body:new El('body')};
-const E=require('../engine.js'),PY=require('../python-engine.js');
+const E=require('../engine.js'),PY=require('../python-engine.js'),B=require('../block-platforms.js');
+const vrModel={language:'vr',scripts:[{title:'VR main',trigger:'Start',source:'pg_events_when_started',statements:[{kind:'statement',label:'Drive forward',source:'pg_drivetrain_drive'}]}],warnings:[]};
+const aiaModel={language:'aia',scripts:[{screen:'Screen1',title:'When Button.Click',trigger:'Screen1 · When Button.Click',source:'component_event',statements:[]}],warnings:[]};
+const mockB={...B,readVr:()=>vrModel,readAia:async()=>aiaModel,xmlTree:()=>({}),parseAiaScreens:()=>aiaModel};
 const oldRead=E.read;E.read=()=>({scripts:[{title:'Test VEX',source:'v5_events_when_started',trigger:'Start',statements:[{kind:'process',label:'Move robot',source:'test'}]}],warnings:[]});
-const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
+const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(repo,'app.js'),'utf8'),ctx);
 assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');
 ids.get('pastePython').onclick();
@@ -35,7 +38,14 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
  await vm.runInContext("openFile({name:'sample.py',size:60,text:async()=> 'x = 3\\nprint(x)'})",ctx);
  assert.equal(ids.get('projectName').textContent,'sample');
  assert(ids.get('chart').innerHTML.includes('print(x)'));
+ await vm.runInContext("openFile({name:'robot.vrblocks',size:100,text:async()=> '{}'})",ctx);
+ assert.equal(ids.get('languageTag').textContent,'VR BLOCKS');assert(!ids.get('screenOption').hidden);
+ await vm.runInContext("openFile({name:'counter.aia',size:100,arrayBuffer:async()=>new ArrayBuffer(100)})",ctx);
+ assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');assert(ids.get('screenOption').hidden);assert(ids.get('chart').innerHTML.includes('Button.Click'));
+ ids.get('sample').value='vr_square';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'VR BLOCKS');
+ ids.get('sample').value='aia_counter';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'APP INVENTOR');
+ await vm.runInContext("openFile({name:'bad.apk',size:100})",ctx);assert(!ids.get('inputError').hidden);
  ids.get('sample').value='sequence';ids.get('sample').onchange();assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');assert(!ids.get('screenOption').hidden);
- console.log('UI smoke: samples, Python paste, error handling, file upload, view options and returning to Blocks passed.');
+ console.log('UI smoke: four input modes, samples, Python paste, error handling, file upload, view options and returning to Blocks passed.');
  E.read=oldRead;
 })().catch(e=>{console.error(e);process.exitCode=1});

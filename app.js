@@ -1,12 +1,15 @@
 "use strict";
-const $=id=>document.getElementById(id),E=FlowEngine,PY=PythonFlow,svg=$('chart'),vp=$('viewport'),drawing=$('drawing');
+const $=id=>document.getElementById(id),E=FlowEngine,PY=PythonFlow,B=BlockPlatforms,svg=$('chart'),vp=$('viewport'),drawing=$('drawing');
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const S='http://www.w3.org/2000/svg';
 let project,filename='Run a motor',graphs=[],active=0,selected=null,zoom=1,drag=null,toastTimer,sourceKind='Example project';
 const opts=()=>({screen:$('screen').checked,detail:$('detail').checked});const mono=()=> $('mono').checked;
 const graph=()=>graphs[active];
 const isPython=()=>project?.language==='python';
-const makeGraph=(p)=>p.language==='python'?PY.overview(p,opts()):E.overview(p,opts());
+const isVR=()=>project?.language==='vr',isAIA=()=>project?.language==='aia';
+const isStructured=()=>isPython()||isVR()||isAIA();
+const languageName=p=>({python:'Python',vr:'VEXcode VR',aia:'App Inventor'}[p.language]||'VEXcode V5');
+const makeGraph=(p)=>p.language==='python'?PY.overview(p,opts()):['vr','aia'].includes(p.language)?B.overview(p,opts()):E.overview(p,opts());
 const node=()=>graph()?.nodes.find(n=>n.id===selected);
 const field=(name,value)=>'<field name="'+name+'">'+safe(value)+'</field>';
 const val=(name,t,inner)=>'<value name="'+name+'"><shadow type="'+t+'">'+inner+'</shadow></value>';
@@ -63,21 +66,49 @@ while True:
 
 print("This is unreachable")`}
 };
+// Original examples; no private classroom project source is embedded.
+const xmlWrap=body=>'<xml xmlns="https://developers.google.com/blockly/xml">'+body+'</xml>';
+const mutation=attrs=>'<mutation '+Object.entries(attrs).map(([k,v])=>k+'="'+safe(v)+'"').join(' ')+'/>';
+const aiEvent=(component,type,name,steps)=>block('component_event',mutation({instance_name:component,component_type:type,event_name:name,is_generic:'false'})+stack('DO',steps));
+const aiGlobal=name=>val('VALUE','lexical_variable_get',field('VAR','global '+name));
+const aiSet=(component,type,prop,value)=>['component_set_get',mutation({instance_name:component,component_type:type,property_name:prop,set_or_get:'set',is_generic:'false'})+value];
+const multiSamples={
+ vr_square:{name:'VR pen and sensor challenge',language:'vr',xml:()=>event('pg_events_when_started','',[
+  ['pg_looks_move_pen',field('DIRECTIONS','down')],
+  ['pg_control_repeat',num('TIMES',4)+stack('SUBSTACK',[
+   ['pg_drivetrain_drive_for',field('DIRECTION','fwd')+field('UNITS','mm')+num('AMOUNT',200)],
+   ['pg_drivetrain_turn_for',field('TURNDIRECTION','right')+field('UNITS','degrees')+num('AMOUNT',90)]
+  ])],
+  ['pg_control_if_then_else',val('CONDITION','pg_sensing_bumper',field('BUMPER','leftbumper'))+stack('SUBSTACK',[['pg_control_stop_project','']])+stack('SUBSTACK2',[['pg_looks_move_pen',field('DIRECTIONS','up')]])]
+ ])},
+ aia_counter:{name:'Event-driven counter',language:'aia',xml:()=>block('global_declaration',field('NAME','count')+num('VALUE',0))+
+  aiEvent('AddButton','Button','Click',[
+   ['lexical_variable_set',field('VAR','global count')+val('VALUE','math_add',val('NUM0','lexical_variable_get',field('VAR','global count'))+num('NUM1',1))],
+   ['procedures_callnoreturn',mutation({name:'RefreshCounter'})+field('PROCNAME','RefreshCounter')]
+  ])+
+  aiEvent('ResetButton','Button','Click',[
+   ['lexical_variable_set',field('VAR','global count')+num('VALUE',0)],
+   ['procedures_callnoreturn',mutation({name:'RefreshCounter'})+field('PROCNAME','RefreshCounter')]
+  ])+
+  block('procedures_defnoreturn',field('NAME','RefreshCounter')+stack('STACK',[
+   aiSet('CountLabel','Label','Text',aiGlobal('count'))
+  ]))}
+};
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
-function sample(key){const d=sampleDefs[key]||pythonSamples[key];if(!d)return;try{const obj=pythonSamples[key]?PY.read(d.code):E.read(JSON.stringify({mode:'Blocks',platform:'V5',workspace:'<xml xmlns="https://developers.google.com/blockly/xml">'+d.xml()+'</xml>'}));load(obj,d.name,'Example project');$('sample').value=key;clearInputError()}catch(err){showInputError(err.message)}}
+function sample(key){uploadGeneration++;const d=sampleDefs[key]||pythonSamples[key]||multiSamples[key];if(!d)return;try{const obj=pythonSamples[key]?PY.read(d.code):d.language==='vr'?B.readVr(JSON.stringify({mode:'Blocks',platform:'PG',workspace:xmlWrap(d.xml())})):d.language==='aia'?B.parseAiaScreens([{screen:'Screen1',tree:B.xmlTree(xmlWrap(d.xml()))}]):E.read(JSON.stringify({mode:'Blocks',platform:'V5',workspace:'<xml xmlns="https://developers.google.com/blockly/xml">'+d.xml()+'</xml>'}));load(obj,d.name,'Example project');$('sample').value=key;clearInputError()}catch(err){showInputError(err.message)}}
 function load(obj,name,kind){const g=makeGraph(obj);project=obj;filename=name;sourceKind=kind;active=0;selected=null;graphs=[g];updateSidebar();showChart(true)}
 function clearInputError(){const el=$('inputError');el.hidden=true;el.textContent=''}
 function showInputError(message){const el=$('inputError');el.textContent=message;el.hidden=false;toast(message)}
 function updateSidebar(){
- const py=isPython();
- $('languageTag').textContent=py?'PYTHON':'V5 BLOCKS';
- $('scriptHeading').textContent=py?'Program sections':'Event scripts';
- $('scriptDescription').textContent=py?'Main program and function bodies share one diagram. Select a section to locate it.':'All event scripts share one flowchart. Select an event to locate its entry point.';
+ const py=isPython(),vr=isVR(),aia=isAIA(),structured=isStructured();
+ $('languageTag').textContent=py?'PYTHON':vr?'VR BLOCKS':aia?'APP INVENTOR':'V5 BLOCKS';
+ $('scriptHeading').textContent=aia?'Screen / event sections':structured?'Program sections':'Event scripts';
+ $('scriptDescription').textContent=aia?'Independent handlers and procedures are grouped by screen on the same canvas.':vr?'Main program and My Blocks share one diagram.':py?'Main program and function bodies share one diagram. Select a section to locate it.':'All event scripts share one flowchart. Select an event to locate its entry point.';
  $('detailLabel').textContent=py?'Detailed statements':'Detailed blocks';
- $('detailHelp').textContent=py?'Classroom view groups adjacent literal assignments and function definitions. Detailed view shows each statement and the implicit next-item step of for loops.':'Classroom view groups spin and wait actions and omits screen formatting. Turn on detailed blocks to see each instruction.';
- $('screenOption').hidden=py;
- for(const id of ['legendRepeat','legendListener'])$(id).hidden=py;
- for(const id of ['legendIO','legendFunction','legendReturn','legendUnreachable','legendCall'])$(id).hidden=!py;
+ $('detailHelp').textContent=py?'Classroom view groups adjacent literal assignments and function definitions. Detailed view shows each statement and the implicit next-item step of for loops.':aia?'Both views preserve component actions and independent event entries. Detailed view shows implicit iteration steps.':vr?'Classroom view omits screen formatting. Detailed view shows individual commands and implicit iteration steps.':'Classroom view groups spin and wait actions and omits screen formatting. Turn on detailed blocks to see each instruction.';
+ $('screenOption').hidden=py||aia;
+ for(const id of ['legendRepeat','legendListener'])$(id).hidden=structured;
+ for(const id of ['legendIO','legendFunction','legendReturn','legendUnreachable','legendCall'])$(id).hidden=!structured;
  $('projectName').textContent=filename;$('projectName').title=filename;$('projectMeta').textContent=sourceKind+(project.version?' · v'+project.version:'');$('scriptCount').textContent=project.scripts.length;
  $('scripts').replaceChildren(...project.scripts.map((s,i)=>{
   const b=document.createElement('button');b.className='script';b.innerHTML='<span class="script-icon">'+(s.source.includes('started')?'▶':s.source.includes('bumper')?'◉':s.source.includes('limit')?'◇':'▸')+'</span><span class="script-label">'+safe(s.title)+'<small>Locate in diagram</small></span>';b.onclick=()=>{const id=graph().groups[i]?.start;const n=graph().nodes.find(n=>n.id===id);if(!n)return;selected=id;zoom=Math.max(zoom,.8);render();inspect();requestAnimationFrame(()=>{const box=svg.getBoundingClientRect(),view=vp.getBoundingClientRect();vp.scrollTo({left:Math.max(0,vp.scrollLeft+box.left-view.left+(n.x+n.w/2)*zoom-vp.clientWidth/2),top:Math.max(0,vp.scrollTop+box.top-view.top+n.y*zoom-40),behavior:'smooth'})});};return b;
@@ -108,11 +139,11 @@ function graphic(g,{interactive=false,white=false}={}){
 }
 function render(){const g=graph();if(!g)return;svg.setAttribute('viewBox','0 0 '+g.width+' '+g.height);svg.setAttribute('width',Math.ceil(g.width*zoom));svg.setAttribute('height',Math.ceil(g.height*zoom));svg.innerHTML=graphic(g,{interactive:true});drawing.style.width=Math.max(vp.clientWidth,g.width*zoom+24)+'px';drawing.style.minHeight=Math.max(vp.clientHeight,g.height*zoom+24)+'px';$('zoom').textContent=Math.round(zoom*100)+'%';$('nodeCount').textContent=g.nodes.length+' shapes';}
 function fit(auto=false){const g=graph();if(!g)return;const fitted=Math.max(.12,Math.min(1.12,(vp.clientWidth-35)/g.width,(vp.clientHeight-32)/g.height));zoom=fitted;render();vp.scrollTo(0,0)}
-function showChart(doFit){$('chartName').textContent=graph().title;$('description').textContent=isPython()?'Python · '+project.scripts.length+' program '+(project.scripts.length===1?'section':'sections')+' · one flowchart'+(opts().detail?' · detailed statements':' · classroom view'):project.scripts.length+' event '+(project.scripts.length===1?'script':'scripts')+' · one flowchart'+(opts().detail?' · detailed blocks':' · classroom view');$('status').innerHTML='<span class="statusdot"></span> Ready to edit';render();inspect();if(doFit)requestAnimationFrame(()=>fit(true))}
+function showChart(doFit){$('chartName').textContent=graph().title;const n=project.scripts.length,unit=isStructured()?'program section':'event script';$('description').textContent=languageName(project)+' · '+n+' '+unit+(n===1?'':'s')+' · one flowchart'+(opts().detail?(isPython()?' · detailed statements':' · detailed blocks'):' · classroom view');$('status').innerHTML='<span class="statusdot"></span> Ready to edit';render();inspect();if(doFit)requestAnimationFrame(()=>fit(true))}
 function inspect(){
  const n=node(),el=$('inspectContent');
  if(!n){el.innerHTML='<div class="inspect-empty"><div class="cursor-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="m5 3 15 11-7 1-3 6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div><strong>Select a flowchart shape</strong><p>Click a shape to edit its text. Drag it to reposition it; connectors follow the shape.</p></div>';return}
- const kind=({terminal:'Start / end',process:'Process',decision:'Decision',io:'Input / output',function:isPython()?'Function / subprocess':'My Block',unknown:'Needs review'})[n.kind];
+ const kind=({terminal:'Start / end',process:'Process',decision:'Decision',io:'Input / output',function:isAIA()?'Procedure':isPython()?'Function / subprocess':'My Block',unknown:'Needs review'})[n.kind];
  el.innerHTML='<div class="inspect-card"><div class="inspect-type"><span class="legend-shape '+safe(n.kind)+'"></span>'+safe(kind)+'</div><div><label for="labelEdit">Shape text</label><textarea id="labelEdit" maxlength="180">'+safe(n.label)+'</textarea></div><button class="tool" id="applyLabel">Apply text</button>'+(n.source?'<div class="inspect-meta"><strong>'+ (isPython()?'Python source':'Source block') +'</strong>'+safe(n.source)+'</div>':'')+(n.notes.length?'<div class="inspect-meta"><strong>Source comments</strong>'+n.notes.map(safe).join('<br>')+'</div>':'')+'<div class="inspect-meta"><strong>Position</strong>'+Math.round(n.x)+', '+Math.round(n.y)+'</div></div>';
  $('applyLabel').onclick=()=>{const val=$('labelEdit').value.trim();if(!val){toast('Enter a non-empty shape label.');return}const lines=E.wrap(val,n.wrapAt||(n.kind==='decision'?23:32));if(lines.length*18>n.h-14){toast('Shorten the label to fit this shape, or edit it in Slides.');return}n.label=val;render();toast('Shape text updated.')}
 }
@@ -124,7 +155,19 @@ svg.addEventListener('keydown',e=>{const el=e.target.closest('[data-node]');if(!
 $('expand').onclick=()=>{const expanded=document.querySelector('.workspace').classList.toggle('full-canvas');$('expand').textContent=expanded?'Restore panels':'Expand canvas';$('expand').setAttribute('aria-pressed',String(expanded));requestAnimationFrame(()=>fit(false))};$('fit').onclick=()=>fit(false);$('minus').onclick=()=>{zoom=Math.max(.12,zoom/1.25);render()};$('plus').onclick=()=>{zoom=Math.min(3,zoom*1.25);render()};$('reset').onclick=()=>{if(!confirm('Reset the complete flowchart to its automatically generated labels and positions?'))return;graphs=[makeGraph(project)];selected=null;showChart(true);updateSidebar();toast('Automatic layout restored.')};
 $('mono').onchange=()=>render();const regenerate=()=>{graphs=[makeGraph(project)];selected=null;updateSidebar();showChart(true);toast('Complete flowchart regenerated.')};$('screen').onchange=regenerate;$('detail').onchange=regenerate;
 $('sample').onchange=()=>sample($('sample').value);
-async function openFile(file){if(!file)return;const ext=file.name.toLowerCase();if(!ext.endsWith('.v5blocks')&&!ext.endsWith('.py')){showInputError('Choose a .v5blocks or .py file.');return}if(file.size>8*1024*1024){showInputError('This version supports projects up to 8 MB (Python text limit: 300,000 characters).');return}try{const text=await file.text(),py=ext.endsWith('.py'),obj=py?PY.read(text):E.read(text);load(obj,file.name.replace(/\.(?:v5blocks|py)$/i,''),'Uploaded project');$('sample').value='';clearInputError();toast('Project converted: '+obj.scripts.length+' '+(py?'program section':'event script')+(obj.scripts.length===1?'':'s')+'.')}catch(err){showInputError(err.message||'Could not read file.')}finally{$('file').value=''}}
+let uploadGeneration=0;
+async function openFile(file){
+ if(!file)return;const turn=++uploadGeneration,ext=file.name.toLowerCase().split('.').pop(),aia=ext==='aia';
+ try{
+  if(!['v5blocks','vrblocks','py','aia'].includes(ext))throw Error('Choose a .v5blocks, .vrblocks, .py, or .aia file.');
+  if(file.size>(aia?50:8)*1024*1024)throw Error(aia?'App Inventor archives must be 50 MB or smaller.':'Projects must be 8 MB or smaller (Python text limit: 300,000 characters).');
+  if(aia)toast('Reading App Inventor Blocks workspaces…');
+  const body=aia?await file.arrayBuffer():await file.text();
+  const obj=aia?await B.readAia(body):ext==='py'?PY.read(body):ext==='vrblocks'?B.readVr(body):E.read(body);
+  if(turn!==uploadGeneration)return;
+  load(obj,file.name.replace(/\.(?:v5blocks|vrblocks|py|aia)$/i,''),'Uploaded project');$('sample').value='';clearInputError();toast('Project converted: '+obj.scripts.length+' section'+(obj.scripts.length===1?'':'s')+'.');
+ }catch(err){if(turn===uploadGeneration)showInputError(err.message||'Could not read file.')}finally{if(turn===uploadGeneration)$('file').value=''}
+}
 $('file').onchange=e=>openFile(e.target.files[0]);const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('dragover')});drop.addEventListener('dragleave',()=>drop.classList.remove('dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('dragover');openFile(e.dataTransfer.files[0])});drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
 function download(bytes,type,extension){const blob=bytes instanceof Blob?bytes:new Blob([bytes],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename.replace(/[^a-z0-9 _-]/gi,'_')+(extension==='pptx'?'':' - '+graph().title.replace(/[^a-z0-9 _-]/gi,'_'))+'.'+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function exportPptx(all=true){try{const bytes=FlowPptx.build(all?graphs:[graph()],{mono:mono(),project:filename});download(bytes,'application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx');$('modal').close();toast('PowerPoint downloaded. Open it in Google Slides.')}catch(err){toast('Export failed: '+err.message)}}
@@ -143,9 +186,9 @@ $('pastePython').onclick=()=>{
  if(isPython()){$('pythonSource').value=project.source||'';$('pythonName').value=filename}
  $('pythonSource').focus();
  $('pythonSource').addEventListener('keydown',e=>{if(e.key==='Tab'&&e.altKey){e.preventDefault();const t=e.target,a=t.selectionStart,b=t.selectionEnd;t.setRangeText('    ',a,b,'end')}});
- $('pythonConvert').onclick=()=>{try{const obj=PY.read($('pythonSource').value);load(obj,$('pythonName').value.trim()||'Python program','Pasted source');$('sample').value='';$('modal').close();clearInputError();toast('Python flowchart generated.')}catch(err){$('pythonError').textContent=err.message;$('pythonError').hidden=false;}};
+ $('pythonConvert').onclick=()=>{try{const obj=PY.read($('pythonSource').value);uploadGeneration++;load(obj,$('pythonName').value.trim()||'Python program','Pasted source');$('sample').value='';$('modal').close();clearInputError();toast('Python flowchart generated.')}catch(err){$('pythonError').textContent=err.message;$('pythonError').hidden=false;}};
 };
-$('help').onclick=()=>modal('How to use Code to Flow','<ol><li>Upload a VEXcode V5 Blocks (.v5blocks) or Python (.py) file, or paste Python code directly. Choose a sample to explore either language.</li><li>All program sections appear on one flowchart. For Blocks, dashed event connections represent listeners; for Python, named function bodies share the canvas; dashed CALL links mark name references, while dashed gray paths indicate statically unreachable code.</li><li>Click a shape to edit its text, or drag it to rearrange the chart. Use Fit diagram or the zoom controls to navigate.</li><li>Download a PPTX to edit in Google Slides, or export SVG or PNG.</li></ol><p>Python supports introductory sequences, decisions, loops, break/continue, top-level functions and return. It is a static source outline, not a Python interpreter or full syntax validator. Unsupported control constructs are rejected explicitly. Run and test your actual program separately. Changing diagram options regenerates the chart, discarding manual changes.</p>');
-$('about').onclick=()=>modal('About Code to Flow','<p>A browser-local educational flowchart converter for VEXcode V5 Blocks and Python.</p><p>Created for Mike Amante’s technology education workflow. Deterministic analysis, not generative AI or Python execution. The Python classroom subset preserves source expressions, displays function sections, and flags known unreachable paths. Higher-level runtime behavior, external module bodies and unsupported constructs require review.</p><p>Not affiliated with VEX Robotics, Project Lead The Way, or Google.</p>');
+$('help').onclick=()=>modal('How to use Code to Flow','<ol><li>Upload a VEXcode V5 (.v5blocks), VEXcode VR (.vrblocks), Python (.py), or MIT App Inventor source project (.aia). You can also paste Python or choose an example.</li><li>All program sections appear on one canvas. Independent event handlers are not a sequential execution schedule. Dashed CALL links identify procedure references; red arrows return to loop checks.</li><li>Click a shape to edit its text, or drag it to rearrange the chart. Use Fit diagram or the zoom controls to navigate.</li><li>Download a PPTX to edit in Google Slides, or export SVG or PNG.</li></ol><p>Conversion is static and classroom-focused; unsupported blocks or Python constructs are flagged. App Inventor imports Blocks workspaces, not designer layouts or media. Review literals and comments for private data before exporting. Changing diagram options regenerates the chart, discarding manual changes.</p>');
+$('about').onclick=()=>modal('About Code to Flow','<p>A browser-local educational flowchart converter for VEXcode V5, VEXcode VR, Python, and MIT App Inventor.</p><p>Created for Mike Amante’s technology education workflow. Deterministic analysis, not generative AI or code execution. The tool models source structure and marks supported decision and loop paths. Runtime behavior, event timing, and unsupported constructs require review.</p><p>Not affiliated with VEX Robotics, MIT App Inventor, Project Lead The Way, or Google.</p>');
 window.addEventListener('resize',()=>{if(graph())render()});
 sample('events');

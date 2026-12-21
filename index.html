@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Turn VEXcode V5 Blocks and Python programs into editable flowcharts."><title>Code to Flow — Code visualization studio</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Turn VEXcode V5, VEXcode VR, Python, and MIT App Inventor programs into editable flowcharts."><title>Code to Flow — Code visualization studio</title>
 <meta name="theme-color" content="#243140">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mamante.github.io/web-assets/block-to-flow/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="64x64" href="https://mamante.github.io/web-assets/block-to-flow/favicon.png?v=2">
 <link rel="apple-touch-icon" href="https://mamante.github.io/web-assets/block-to-flow/icon-256.png?v=2">
 <link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script><script defer src="python-engine.js"></script><script defer src="pptx-base.js"></script><script defer src="pptx.js"></script><script defer src="app.js"></script>
+<script defer src="engine.js"></script><script defer src="python-engine.js"></script><script defer src="block-platforms.js"></script><script defer src="pptx-base.js"></script><script defer src="pptx.js"></script><script defer src="app.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -18,10 +18,10 @@
 <aside class="sidebar">
   <div class="sideinner">
     <div class="side-title"><h2>Project</h2><span class="tag" id="languageTag">V5 BLOCKS</span></div>
-    <label id="drop" class="dropzone" tabindex="0"><input id="file" type="file" accept=".v5blocks,.py,text/x-python,application/json" aria-label="Upload VEXcode Blocks or Python project"><span class="uploadicon"><svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Upload a project</strong><span>Drop a .v5blocks or .py file here</span><span class="browse">Choose file</span></label>
+    <label id="drop" class="dropzone" tabindex="0"><input id="file" type="file" accept=".v5blocks,.vrblocks,.py,.aia,text/x-python,application/json,application/zip" aria-label="Upload VEXcode V5, VR, Python, or App Inventor project"><span class="uploadicon"><svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Upload a project</strong><span>Drop a .v5blocks, .vrblocks, .py, or .aia file here</span><span class="browse">Choose file</span></label>
     <button class="tool paste-button" id="pastePython">Paste Python code</button>
     <p class="python-error" id="inputError" role="alert" hidden></p>
-    <div class="samples"><label for="sample">Or explore an example</label><select id="sample"><option value="">Choose sample project</option><optgroup label="VEXcode V5 Blocks"><option value="sequence">Run a motor</option><option value="loop">Motor repeat loop</option><option value="decision">Sensor decision</option><option value="events">Robot shuffle example</option></optgroup><optgroup label="Python"><option value="py_count">Countdown while loop</option><option value="py_nested">Nested decisions and loops</option><option value="py_functions">Functions and calls</option><option value="py_infinite">Zero and infinite loops</option></optgroup></select></div>
+    <div class="samples"><label for="sample">Or explore an example</label><select id="sample"><option value="">Choose sample project</option><optgroup label="VEXcode V5 Blocks"><option value="sequence">Run a motor</option><option value="loop">Motor repeat loop</option><option value="decision">Sensor decision</option><option value="events">Robot shuffle example</option></optgroup><optgroup label="VEXcode VR"><option value="vr_square">VR pen and sensor challenge</option></optgroup><optgroup label="Python"><option value="py_count">Countdown while loop</option><option value="py_nested">Nested decisions and loops</option><option value="py_functions">Functions and calls</option><option value="py_infinite">Zero and infinite loops</option></optgroup><optgroup label="MIT App Inventor"><option value="aia_counter">Event-driven counter</option></optgroup></select></div>
     <div class="project-card"><div class="file-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 14l2 2-2 2m5-4 2 2-2 2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div><div class="file-info"><strong id="projectName">Run a motor</strong><span id="projectMeta">Example project</span></div></div>
     <div class="side-title script-heading"><h2 id="scriptHeading">Event scripts</h2><span class="count" id="scriptCount">1</span></div>
     <p class="side-copy" id="scriptDescription">All event scripts share one flowchart. Select an event to locate its entry point.</p>

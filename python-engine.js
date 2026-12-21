@@ -163,8 +163,9 @@ function truth(expr,constants=new Map(),literalOnly=false){expr=expr.trim();if(e
 }
 const W=310,DW=330,GAP=44,XG=98;
 function build(project,options={}){
- if(!project||project.language!=='python')throw Error('Expected an analyzed Python project.');
- let ids=0;const nodes=[],edges=[],groups=[],warnings=[],names=new Set(project.functions.map(f=>f.name));
+ if(!project||!['python','vr','aia'].includes(project.language))throw Error('Expected an analyzed program.');
+ const py=project.language==='python';
+ let ids=0;const nodes=[],edges=[],groups=[],warnings=[],names=new Set((project.functions||[]).map(f=>f.name));
  const measure=seq=>{let l=W/2,r=W/2;for(const b of seq){
   if(b.kind==='if'){const L=measure(b.no),R=measure(b.yes),lc=DW/2+XG+L.r,rc=DW/2+XG+R.l;l=Math.max(l,lc+L.l);r=Math.max(r,rc+R.r)}
   if(b.kind==='while'||b.kind==='for'){const B=measure(b.body),O=measure(b.otherwise),rc=DW/2+XG+B.l;l=Math.max(l,O.l);r=Math.max(r,rc+B.r+95,O.r)}
@@ -176,7 +177,7 @@ function build(project,options={}){
   const wrapAt=kind==='decision'?28:40,w=kind==='decision'?DW:kind==='terminal'?W-36:W;
   const lines=E.wrap(label,wrapAt),h=kind==='decision'?Math.max(116,lines.length*31+38):kind==='terminal'?Math.max(72,lines.length*23+30):Math.max(64,lines.length*20+26);
   if(h>1000)fail(src.line,'Statement too long to draw legibly.');
-  const n={id:'py'+(++ids),kind,label,x:cx-w/2,y,w,h,fontSize:15,wrapAt,source:src.line?'Line '+src.line+': '+src.source:'',notes:[...(src.notes||[]),...(dead?['Unreachable on the statically known path.']:[])],unreachable:dead,...extra};
+  const n={id:'py'+(++ids),kind,label,x:cx-w/2,y,w,h,fontSize:15,wrapAt,source:src.line?'Line '+src.line+': '+src.source:(src.source||''),notes:[...(src.notes||[]),...(dead?['Unreachable on the statically known path.']:[])],unreachable:dead,...extra};
   nodes.push(n);return n;
  };
  function wire(f,to,extra=[]){
@@ -193,6 +194,7 @@ function build(project,options={}){
   wire({...out,label:out.label||'',style:'loop',dead:dead||out.dead},port(decision,'top'),[P(q.x,bottom),P(rail,bottom),P(rail,d.y-22),P(d.x,d.y-22)]);
  }
  function simpleKind(b){
+  if(b.shapeKind)return b.shapeKind;
   if(b.kind==='def')return 'function';
   if(b.kind==='return')return 'terminal';
   if(b.kind!=='statement')return 'process';
@@ -201,7 +203,7 @@ function build(project,options={}){
   return 'process';
  }
  function group(seq){
-  if(options.detail)return seq;
+  if(options.detail||!py)return seq;
   const out=[];for(const b of seq){
    const prev=out.at(-1);if(b.kind==='def'){if(prev?.kind==='defgroup'&&prev.items.length<4)prev.items.push(b);else out.push({kind:'defgroup',items:[b],line:b.line,source:b.source,notes:[]});continue}
    const ok=b.kind==='statement'&&simpleKind(b)==='process'&&b.source.length<65&&!/\n/.test(b.source)&&!b.notes.length&&!!assigned(b);
@@ -214,9 +216,9 @@ function build(project,options={}){
   let current=incoming,dead=initialDead||!!incoming?.dead,constants=new Map(),seenDead=false;
   for(const b of group(seq)){
    if(current===null)dead=true;
-   if(dead&&!initialDead&&!seenDead){warnings.push('Line '+b.line+': following statements have no normal path from the preceding control flow.');seenDead=true}
+   if(dead&&!initialDead&&!seenDead){warnings.push((b.line?'Line '+b.line:(b.source||'Program section'))+': following statements have no normal path from the preceding control flow.');seenDead=true}
    if(b.kind==='if'){
-    const dec=shape('decision',b.condition+'?',cx,y,b,dead);enter(dec,current);const val=truth(b.condition,constants);
+    const dec=shape('decision',b.label||b.condition+'?',cx,y,b,dead);enter(dec,current);const val=py?truth(b.condition,constants):UNKNOWN;
     const y0=y+dec.h+GAP*1.5,L=measure(b.no),R=measure(b.yes),lx=cx-DW/2-XG-L.r,rx=cx+DW/2+XG+R.l;
     const tdead=dead||val===false,fdead=dead||val===true;
     if(val!==UNKNOWN&&!dead)dec.notes.push('Condition is '+String(val).toUpperCase()+' for the immediately known literal values.');
@@ -231,14 +233,14 @@ function build(project,options={}){
    }
    if(b.kind==='while'||b.kind==='for'){
     let first=UNKNOWN,permanentTrue=false;
-    if(b.kind==='while'){first=truth(b.condition,constants);permanentTrue=truth(b.condition,new Map(),true)===true;}
-    else if(/^\[\s*\]$|^\(\s*\)$/.test(b.iterable))first=false;
-    const label=b.kind==='while'?'while '+b.condition+'?':'for '+b.target+' in '+b.iterable+'?';
+    if(py){if(b.kind==='while'){first=truth(b.condition,constants);permanentTrue=truth(b.condition,new Map(),true)===true;}
+    else if(/^\[\s*\]$|^\(\s*\)$/.test(b.iterable))first=false;}else{permanentTrue=!!b.alwaysTrue;if(b.zeroIteration)first=false;}
+    const label=b.label||(b.kind==='while'?'while '+b.condition+'?':'for '+b.target+' in '+b.iterable+'?');
     const dec=shape('decision',label,cx,y,b,dead,{variant:'python-loop'});enter(dec,current);
-    if(b.kind==='for')dec.notes.push('TRUE means another item is available; Python assigns that item to the target automatically.');
-    if(first===false&&!dead){dec.notes.push('Zero iterations: the condition or literal iterable is known to have no first iteration.');warnings.push('Line '+b.line+': zero-iteration loop (simple literal analysis).')}
+    if(b.kind==='for')dec.notes.push(py?'TRUE means another item is available; Python assigns that item to the target automatically.':'TRUE means another iteration is available; FALSE means the loop is complete.');
+    if(first===false&&!dead){dec.notes.push('Zero iterations: the condition or literal iterable is known to have no first iteration.');warnings.push((b.line?'Line '+b.line:b.source||'Loop')+': zero-iteration loop (simple literal analysis).')}
     if(permanentTrue&&!dead)dec.notes.push('Literal condition cannot become false; only an explicit break or other termination can exit.');
-    if(b.kind==='while'&&first===true&&!permanentTrue&&!dead){
+    if(py&&b.kind==='while'&&first===true&&!permanentTrue&&!dead){
      const match=b.condition.match(/^([A-Za-z_][\w]*)\s*(?:<=|>=|==|!=|<|>)\s*[+-]?\d+$/);
      if(match){const name=match[1],changes=new RegExp('\\b'+name+'\\s*(?:[+*/%&|^\\-]?=)(?!=)');const hasWrite=items=>items.some(q=>changes.test(q.source)||['if','while','for'].includes(q.kind)&&[q.yes,q.no,q.body,q.otherwise].filter(Boolean).some(hasWrite)||q.kind==='for'&&q.target===name);
       if(!hasWrite(b.body)){dec.notes.push('Condition is initially true and no direct update to '+name+' was found in this loop. It may not terminate; calls and other effects are not modeled.');warnings.push('Line '+b.line+': loop condition may never change (review '+name+').')}
@@ -250,8 +252,8 @@ function build(project,options={}){
     let start=branch(dec,'right',rx,y0-GAP/2,'TRUE',bd);
     // The assignment is implicit in Python iteration, not a fabricated increment.
     let bodyY=y0;
-    if(b.kind==='for'&&options.detail){
-     const assign=shape('process',b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
+    if(b.kind==='for'&&options.detail&&(py||b.implicitLabel)){
+     const assign=shape('process',b.implicitLabel||b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
     }
     const R=run(b.body,rx,bodyY,start,inner,bd);
     let lower=R.y+GAP;const backs=[R.out,...inner.loop.continues].filter(Boolean);
@@ -275,15 +277,16 @@ function build(project,options={}){
      const bk=breaks[i],q=locate(bk.ref),bx=rail+60+i*10;
      wire(bk,j,[P(q.x,q.y+GAP/3),P(bx,q.y+GAP/3),P(bx,mergeY)]);
     }
-    if(permanentTrue&&!reachable.length&&!dead)warnings.push('Line '+b.line+': while condition is always true; no reachable normal exit was found.');
+    if(permanentTrue&&!reachable.length&&!dead)warnings.push((b.line?'Line '+b.line:b.source||'Loop')+': loop condition is always true; no reachable normal exit was found.');
     current=reachable.length?ep(j):null;dead=!current;y=mergeY+GAP;constants.clear();continue;
    }
-   const label=b.kind==='defgroup'?b.items.map(q=>'Define '+q.signature).join('\n'):b.kind==='group'?b.items.map(q=>q.source).join('\n'):b.kind==='def'?'Define '+b.signature:b.source;
+   const label=b.label||(b.kind==='defgroup'?b.items.map(q=>'Define '+q.signature).join('\n'):b.kind==='group'?b.items.map(q=>q.source).join('\n'):b.kind==='def'?'Define '+b.signature:b.source);
    const src=['group','defgroup'].includes(b.kind)?{...b,source:b.items.map(q=>q.source).join('\n')}:b;
    const kind=b.kind==='defgroup'?'function':b.kind==='group'?'process':simpleKind(b);
    const n=shape(kind,label,cx,y,src,dead);
    if(b.kind==='def'||b.kind==='defgroup')n.notes.push('Defines functions now; each body runs only when called.');
-   if(b.kind==='statement'){
+   if(b.callTargets){n.callTargets=b.callTargets; n.notes.push('Dashed CALL links (where drawn) reference a named procedure, not a simulated execution path.');}
+   else if(py&&b.kind==='statement'){
     n.callTargets=[...names].filter(name=>new RegExp('(?:^|[^.\\w])'+name+'\\s*\\(').test(b.mask||b.source));
     if(n.callTargets.length)n.notes.push('Local function reference by name; locate its function section in the same diagram. The dashed CALL link, if present, identifies a source-level name, not an execution path.');
    }
@@ -295,7 +298,7 @@ function build(project,options={}){
    }else if(b.kind==='return')current=null;
    if(b.kind==='group'){
     constants.clear();for(const item of b.items){const a=assigned(item);if(a)constants.set(...a)}
-   }else if(b.kind==='statement'){
+   }else if(py&&b.kind==='statement'){
     // Only simple literal assignments immediately preceding a check are tracked.
     const a=assigned(b);if(a)constants.set(...a);else constants.clear();
    }else constants.clear();
@@ -304,11 +307,11 @@ function build(project,options={}){
  function section(script){
   const m=measure(script.statements),cx=m.l+65,startIndex=nodes.length,edgeIndex=edges.length;
   const def=script.definition;
-  const title=def?'Function: '+def.signature:'Start';
-  const start=shape('terminal',title,cx,50,def||{},false);
+  const title=script.trigger||(def?'Function: '+def.signature:'Start');
+  const start=shape('terminal',title,cx,50,def||{source:script.source,notes:script.notes||[]},false);
   const R=run(script.statements,cx,start.y+start.h+GAP,ep(port(start)),{loop:null});
-  if(R.out&&!R.out.dead){const end=shape('terminal',def?'Return to caller (None)':'End',cx,R.y,{},false);enter(end,R.out)}
-  else if(R.out?.dead){const end=shape('terminal',def?'Return (unreachable)':'End (unreachable)',cx,R.y,{},true);enter(end,R.out)}
+  if(R.out&&!R.out.dead){const end=shape('terminal',script.endLabel||(def?'Return to caller (None)':'End'),cx,R.y,{},false);enter(end,R.out)}
+  else if(R.out?.dead){const end=shape('terminal',script.endLabel?script.endLabel+' (unreachable)':def?'Return (unreachable)':'End (unreachable)',cx,R.y,{},true);enter(end,R.out)}
   const ns=nodes.slice(startIndex),es=edges.slice(edgeIndex);
   let maxX=Math.max(...ns.map(n=>n.x+n.w)),maxY=Math.max(...ns.map(n=>n.y+n.h)),minX=Math.min(...ns.map(n=>n.x));
   for(const e of es)for(const p of e.points){const q=locate(p);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);minX=Math.min(minX,q.x)}
@@ -319,9 +322,10 @@ function build(project,options={}){
  const parts=project.scripts.map(s=>{const m=measure(s.statements);if(m.l+m.r>100000)throw Error('Nested branching is too wide for a single diagram. Try a smaller module.');return {script:s,...section(s)}});
  const area=parts.reduce((sum,p)=>sum+(p.width+64)*(p.height+85),0);
  const target=Math.max(1200,Math.max(...parts.map(p=>p.width+80)),Math.sqrt(area*1.7));
- let x=28,y=28,rowH=0,maxX=0,maxY=0;
+ let x=28,y=28,rowH=0,maxX=0,maxY=0,lastScreen=null;
  for(const part of parts){
-  if(x>28&&x+part.width>target){x=28;y+=rowH+85;rowH=0;}
+  if(x>28&&(x+part.width>target||project.language==='aia'&&lastScreen!==part.script.screen)){x=28;y+=rowH+85;rowH=0;}
+  lastScreen=part.script.screen;
   const dx=x+part.shift,dy=y;
   for(const n of part.ns){n.x+=dx;n.y+=dy}
   for(const e of part.es)for(const q of e.points)if(!q.node){q.x+=dx;q.y+=dy}
@@ -352,7 +356,7 @@ function build(project,options={}){
  const width=Math.max(560,maxX),height=Math.max(580,maxY+30);
  if(nodes.length>2200||width>100000||height>100000)throw Error('The chart is too large to visualize. Try a smaller module or simplify the source.');
  if(nodes.length>140)warnings.push('Large program: the single editable slide may be difficult to read at normal presentation size. Zoom in or adjust shapes in the exported file.');
- return {title:'Complete Python program',nodes,edges,groups,width,height,classroom:true,python:true,warnings:[...new Set(warnings)]};
+ return {title:project.title||'Complete Python program',nodes,edges,groups,width,height,classroom:true,python:py,warnings:[...new Set(warnings)]};
 }
 const api={read:parsePython,overview:build,logicalLines,truth};
 if(typeof module!=='undefined')module.exports=api;else root.PythonFlow=api;
