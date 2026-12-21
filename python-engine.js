@@ -1,0 +1,359 @@
+/* Code to Flow: browser-local static analysis for introductory Python.
+ * This is a deliberately bounded source-structure parser, never an interpreter.
+ * It parses indentation and control headers; it does not validate all expressions.
+ */
+(function(root){
+"use strict";
+const E=root.FlowEngine||(typeof require==='function'?require('./engine.js'):null);
+const MAX_SOURCE=300000,MAX_ROWS=1200,MAX_DEPTH=16;
+const fail=(line,message)=>{throw Error((line?'Line '+line+': ':'')+message)};
+function logicalLines(source){
+ if(typeof source!=='string')throw Error('Expected Python source text.');
+ if(source.length>MAX_SOURCE)throw Error('Python source exceeds the 300,000-character classroom limit.');
+ source=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(source.includes('\0'))throw Error('The file is not plain Python text.');
+ const rows=[],stack=[];let quote='',triple=false,escape=false,indent=0,start=0,code='',mask='',notes=[],continued=false;
+ const emit=()=>{if(code.trim()){rows.push({line:start,indent,text:code.trim(),mask:mask.trimEnd().slice(code.length-code.trimStart().length),notes:[...notes]});if(rows.length>MAX_ROWS)fail(start,'Too many statements for a classroom diagram.')}code='';mask='';notes=[];start=0;continued=false;};
+ const lines=source.split('\n');
+ for(let i=0;i<lines.length;i++){
+  const original=lines[i],lead=original.match(/^[ \t]*/)[0];
+  if(!start&&!quote&&!stack.length&&!continued){
+   if(!original.trim()||original.trimStart().startsWith('#'))continue;
+   if(lead.includes('\t'))fail(i+1,'Use spaces for indentation in this version.');
+   indent=lead.length;start=i+1;
+  }
+  const line=code?original:original.slice(lead.length);
+  let cbuf='',mbuf='',comment='',lastSlash=false;
+  for(let j=0;j<line.length;j++){
+   const c=line[j];
+   if(quote){
+    cbuf+=c;mbuf+=' ';
+    if(escape){escape=false;continue}
+    if(c==='\\'){escape=true;continue}
+    if(c===quote){
+     if(triple){if(line.slice(j,j+3)===quote.repeat(3)){cbuf+=quote.repeat(2);mbuf+='  ';j+=2;quote='';triple=false}}
+     else quote='';
+    }continue;
+   }
+   if(c==='#'){comment=line.slice(j+1).trim();break}
+   if(c==="'"||c==='"'){
+    quote=c;triple=line.slice(j,j+3)===c.repeat(3);
+    if(triple){cbuf+=c.repeat(3);mbuf+='   ';j+=2}else{cbuf+=c;mbuf+=' '}
+    continue;
+   }
+   if('([{'.includes(c))stack.push(c);
+   else if(')]}'.includes(c)){
+    const expect={')':'(',']':'[','}':'{'}[c];if(stack.pop()!==expect)fail(i+1,'Unmatched closing bracket.');
+   }
+   cbuf+=c;mbuf+=c;
+  }
+  if(comment)notes.push(comment);
+  if(!quote&&mbuf.trimEnd().endsWith('\\')&&!stack.length){
+   lastSlash=true;const at=mbuf.lastIndexOf('\\');cbuf=cbuf.slice(0,at);mbuf=mbuf.slice(0,at);
+  }
+  if(code){code+='\n';mask+='\n'}
+  code+=cbuf;mask+=mbuf;
+  if(quote&&!triple&&!escape)fail(i+1,'Unterminated quoted string.');
+  if(quote&&escape)escape=false;
+  continued=lastSlash;
+  if(!quote&&!stack.length&&!continued)emit();
+ }
+ if(quote||stack.length||continued)fail(start,'Unclosed string, bracket, or line continuation.');
+ if(!rows.length)throw Error('Enter a Python program to convert.');
+ return rows;
+}
+// Locate punctuation outside bracketed expressions and masked string literals.
+function topPositions(mask,char){let depth=0,out=[];for(let i=0;i<mask.length;i++){const c=mask[i];if('([{'.includes(c))depth++;else if(')]}'.includes(c))depth--;else if(!depth&&c===char)out.push(i)}return out}
+function parsePython(source){
+ const rows=logicalLines(source);let pos=0,count=0;const functions=[],warnings=[];
+ const bad=(r,msg)=>fail(r.line,msg);
+ const head=r=>r.mask.match(/^\s*([A-Za-z_][A-Za-z_0-9]*)\b/)?.[1]||'';
+ function header(r,keyword){
+  const cs=topPositions(r.mask,':'),c=cs.at(-1);
+  if(c===undefined)bad(r,'Expected ":" after '+keyword+' header.');
+  if(r.text.slice(c+1).trim())bad(r,'Use an indented block rather than a one-line '+keyword+' suite.');
+  return r.text.slice(keyword.length,c).trim();
+ }
+ function suite(parent,ctx,depth){
+  if(depth>MAX_DEPTH)bad(parent,'Nested depth exceeds the classroom limit.');
+  if(pos>=rows.length||rows[pos].indent<=parent.indent)bad(parent,'An indented body is required.');
+  return seq(rows[pos].indent,ctx,depth);
+ }
+ function seq(indent,ctx,depth){
+  const out=[];
+  while(pos<rows.length){
+   const r=rows[pos];if(r.indent<indent)break;
+   if(r.indent>indent)bad(r,'Unexpected indentation.');
+   if(++count>MAX_ROWS)bad(r,'Too many statements.');
+   const k=head(r),base={line:r.line,source:r.text,notes:r.notes};
+   if(topPositions(r.mask,';').length)bad(r,'Use one statement per line; semicolon-separated statements are not supported.');
+   if(['elif','else'].includes(k))break;
+   if(k==='if'){
+    const condition=header(r,'if');if(!condition)bad(r,'Missing condition.');
+    pos++;const yes=suite(r,ctx,depth+1);
+    const b={...base,kind:'if',condition,yes,no:[]};
+    let tail=b;
+    while(pos<rows.length&&rows[pos].indent===indent&&head(rows[pos])==='elif'){
+     const er=rows[pos],c=header(er,'elif');if(!c)bad(er,'Missing condition.');
+     pos++;const next={line:er.line,source:er.text,notes:er.notes,kind:'if',condition:c,yes:suite(er,ctx,depth+1),no:[]};tail.no=[next];tail=next;
+    }
+    if(pos<rows.length&&rows[pos].indent===indent&&head(rows[pos])==='else'){const er=rows[pos];if(header(er,'else'))bad(er,'Unexpected expression after else.');pos++;tail.no=suite(er,ctx,depth+1)}
+    out.push(b);continue;
+   }
+   if(k==='while'||k==='for'){
+    const expression=header(r,k);if(!expression)bad(r,'Missing loop expression.');
+    let target='',iterable='';
+    if(k==='for'){
+     const m=expression.match(/^([\s\S]+?)\s+in\s+([\s\S]+)$/);
+     if(!m||!m[1].trim()||!m[2].trim())bad(r,'Expected "for target in iterable:".');
+     target=m[1].trim();iterable=m[2].trim();
+    }
+    pos++;const body=suite(r,{...ctx,loop:ctx.loop+1},depth+1);
+    let otherwise=[];
+    if(pos<rows.length&&rows[pos].indent===indent&&head(rows[pos])==='else'){const er=rows[pos];if(header(er,'else'))bad(er,'Unexpected expression after else.');pos++;otherwise=suite(er,ctx,depth+1)}
+    out.push({...base,kind:k,condition:expression,target,iterable,body,otherwise});continue;
+   }
+   if(k==='def'){
+    if(ctx.fn||depth!==0)bad(r,'Nested or conditional function definitions are outside this version.');
+    const sig=header(r,'def'),m=sig.match(/^([A-Za-z_][\w]*)\s*\(/);
+    if(!m)bad(r,'Unsupported function signature.');
+    if(functions.some(f=>f.name===m[1]))bad(r,'Multiple definitions of the same name are not resolved in this version.');
+    pos++;const body=suite(r,{fn:true,loop:0},depth+1);
+    const b={...base,kind:'def',name:m[1],signature:sig,body};functions.push(b);out.push(b);continue;
+   }
+   if(['class','try','except','finally','with','match','case','async','await','yield','raise','assert','nonlocal'].includes(k)||r.text.startsWith('@')||/\byield\b|\bawait\b/.test(r.mask)){
+    bad(r,'Unsupported construct ('+(r.text.startsWith('@')?'decorator':k||'yield/await')+'). No flowchart was generated rather than guessing its control flow.');
+   }
+   if(k==='break'||k==='continue'){
+    if(!ctx.loop)bad(r,k+' outside a loop.');if(r.text!==k)bad(r,'Unexpected text following '+k+'.');
+    out.push({...base,kind:k});pos++;continue;
+   }
+   if(k==='return'){
+    if(!ctx.fn)bad(r,'return outside a function.');
+    out.push({...base,kind:'return'});pos++;continue;
+   }
+   if(topPositions(r.mask,':').length&&/^(?:else|elif|except|finally|case)\b/.test(r.mask))bad(r,'Unexpected branch header.');
+   if(/^(?:if|for|while|def|else|elif)\b/.test(r.mask))bad(r,'Unsupported control header.');
+   if(/(?:=|[+\-*/%&|^]|\b(?:and|or|not))\s*$/.test(r.mask.trimEnd())&&!/\s*["']\s*$/.test(r.text))bad(r,'Incomplete statement or expression.');
+   out.push({...base,kind:'statement',mask:r.mask});pos++;
+  }return out;
+ }
+ if(rows[0].indent!==0)bad(rows[0],'Top-level Python must start at column one.');
+ const main=seq(0,{fn:false,loop:0},0);
+ if(pos<rows.length)bad(rows[pos],'Unexpected or unmatched branch.');
+ if(functions.length)warnings.push('Function definitions are shown on the same canvas, but their bodies run only when called. Calls link conceptually by function name; external module bodies are not expanded.');
+ warnings.push('Static source outline, not execution or complete Python syntax validation. Conditions, calls, exceptions, comprehensions and dynamic behavior may require review.');
+ const scripts=[{title:'Main program',source:'python_main',statements:main},...functions.map(f=>({title:f.name+'()',source:'python_function',statements:f.body,definition:f}))];
+ return {language:'python',scripts,warnings,functions,source};
+}
+// Very conservative literal-only reasoning. Never execute a user expression.
+const UNKNOWN=Symbol('unknown');
+function literal(text){text=text.trim();if(text==='True')return true;if(text==='False')return false;if(text==='None')return null;
+ if(/^[+-]?\d+$/.test(text)){const n=Number(text);if(Number.isSafeInteger(n))return n}
+ const m=text.match(/^(['"])([^\\\n]*?)\1$/);if(m&&!m[2].includes(m[1]))return m[2];
+ return UNKNOWN;
+}
+function assigned(s){const m=s.source.match(/^([A-Za-z_][\w]*)\s*=\s*([\s\S]+)$/);if(!m)return null;const v=literal(m[2]);return v===UNKNOWN?null:[m[1],v]}
+function truth(expr,constants=new Map(),literalOnly=false){expr=expr.trim();if(expr.startsWith('(')&&expr.endsWith(')'))expr=expr.slice(1,-1).trim();
+ const get=s=>{s=s.trim();return !literalOnly&&constants.has(s)?constants.get(s):literal(s)};
+ const a=get(expr);if(a!==UNKNOWN)return Boolean(a);
+ const m=expr.match(/^(.+?)\s*(<=|>=|==|!=|<|>)\s*(.+)$/);if(!m)return UNKNOWN;
+ const x=get(m[1]),y=get(m[3]);if(x===UNKNOWN||y===UNKNOWN||typeof x!==typeof y||x===null||y===null)return UNKNOWN;
+ switch(m[2]){case '<':return x<y;case '>':return x>y;case '<=':return x<=y;case '>=':return x>=y;case '==':return x===y;case '!=':return x!==y}return UNKNOWN;
+}
+const W=310,DW=330,GAP=44,XG=98;
+function build(project,options={}){
+ if(!project||project.language!=='python')throw Error('Expected an analyzed Python project.');
+ let ids=0;const nodes=[],edges=[],groups=[],warnings=[],names=new Set(project.functions.map(f=>f.name));
+ const measure=seq=>{let l=W/2,r=W/2;for(const b of seq){
+  if(b.kind==='if'){const L=measure(b.no),R=measure(b.yes),lc=DW/2+XG+L.r,rc=DW/2+XG+R.l;l=Math.max(l,lc+L.l);r=Math.max(r,rc+R.r)}
+  if(b.kind==='while'||b.kind==='for'){const B=measure(b.body),O=measure(b.otherwise),rc=DW/2+XG+B.l;l=Math.max(l,O.l);r=Math.max(r,rc+B.r+95,O.r)}
+ }return {l,r}};
+ const P=(x,y)=>({x,y}),port=(n,side='bottom')=>({node:n.id,side});
+ const locate=q=>q.node?E.resolve({nodes},q):q;
+ const ep=(ref,opt={})=>({ref,via:[],label:'',style:'',dead:false,...opt});
+ const shape=(kind,label,cx,y,src={},dead=false,extra={})=>{
+  const wrapAt=kind==='decision'?28:40,w=kind==='decision'?DW:kind==='terminal'?W-36:W;
+  const lines=E.wrap(label,wrapAt),h=kind==='decision'?Math.max(116,lines.length*31+38):kind==='terminal'?Math.max(72,lines.length*23+30):Math.max(64,lines.length*20+26);
+  if(h>1000)fail(src.line,'Statement too long to draw legibly.');
+  const n={id:'py'+(++ids),kind,label,x:cx-w/2,y,w,h,fontSize:15,wrapAt,source:src.line?'Line '+src.line+': '+src.source:'',notes:[...(src.notes||[]),...(dead?['Unreachable on the statically known path.']:[])],unreachable:dead,...extra};
+  nodes.push(n);return n;
+ };
+ function wire(f,to,extra=[]){
+  if(!f)return;const a=locate(f.ref),b=locate(to),via=[...f.via,...extra];
+  if(!via.length&&Math.abs(a.x-b.x)>.5&&Math.abs(a.y-b.y)>.5){const m=(a.y+b.y)/2;via.push(P(a.x,m),P(b.x,m))}
+  edges.push({points:[f.ref,...via,to].map(q=>({...q})),label:f.label,arrow:!!to.node,style:f.style,unreachable:f.dead});
+ }
+ function enter(n,f){wire(f,port(n,'top'))}
+ function branch(n,side,x,y,label,dead=false){const a=locate(port(n,side));return ep(port(n,side),{label,dead,via:[P(x,a.y),P(x,y)]})}
+ function merge(out,at,sideX){if(!out)return;const p=locate(out.ref);wire(out,at,[P(sideX,p.y+GAP/2),P(sideX,at.y)])}
+ function jump(out,decision,rail,bottom,dead=false){
+  if(!out)return;
+  const q=locate(out.ref),d=locate(port(decision,'top'));
+  wire({...out,label:out.label||'',style:'loop',dead:dead||out.dead},port(decision,'top'),[P(q.x,bottom),P(rail,bottom),P(rail,d.y-22),P(d.x,d.y-22)]);
+ }
+ function simpleKind(b){
+  if(b.kind==='def')return 'function';
+  if(b.kind==='return')return 'terminal';
+  if(b.kind!=='statement')return 'process';
+  if(/\b(?:input|print)\s*\(/.test(b.mask||b.source))return 'io';
+  if([...names].some(name=>new RegExp('(?:^|[^.\\w])'+name+'\\s*\\(').test(b.mask||b.source)))return 'function';
+  return 'process';
+ }
+ function group(seq){
+  if(options.detail)return seq;
+  const out=[];for(const b of seq){
+   const prev=out.at(-1);if(b.kind==='def'){if(prev?.kind==='defgroup'&&prev.items.length<4)prev.items.push(b);else out.push({kind:'defgroup',items:[b],line:b.line,source:b.source,notes:[]});continue}
+   const ok=b.kind==='statement'&&simpleKind(b)==='process'&&b.source.length<65&&!/\n/.test(b.source)&&!b.notes.length&&!!assigned(b);
+   if(ok&&prev?.kind==='group'&&prev.items.length<3){prev.items.push(b);continue}
+   if(ok){out.push({kind:'group',items:[b],source:b.source,line:b.line,notes:[]});continue}
+   out.push(b);
+  }return out.map(b=>['group','defgroup'].includes(b.kind)&&b.items.length===1?b.items[0]:b);
+ }
+ function run(seq,cx,y,incoming,ctx,initialDead=false){
+  let current=incoming,dead=initialDead||!!incoming?.dead,constants=new Map(),seenDead=false;
+  for(const b of group(seq)){
+   if(current===null)dead=true;
+   if(dead&&!initialDead&&!seenDead){warnings.push('Line '+b.line+': following statements have no normal path from the preceding control flow.');seenDead=true}
+   if(b.kind==='if'){
+    const dec=shape('decision',b.condition+'?',cx,y,b,dead);enter(dec,current);const val=truth(b.condition,constants);
+    const y0=y+dec.h+GAP*1.5,L=measure(b.no),R=measure(b.yes),lx=cx-DW/2-XG-L.r,rx=cx+DW/2+XG+R.l;
+    const tdead=dead||val===false,fdead=dead||val===true;
+    if(val!==UNKNOWN&&!dead)dec.notes.push('Condition is '+String(val).toUpperCase()+' for the immediately known literal values.');
+    const T=run(b.yes,rx,y0,branch(dec,'right',rx,y0-GAP/2,'TRUE',tdead),ctx,tdead);
+    const F=run(b.no,lx,y0,branch(dec,'left',lx,y0-GAP/2,'FALSE',fdead),ctx,fdead);
+    const my=Math.max(T.y,F.y,y0)+GAP*1.25,j=P(cx,my);
+    const exits=[T.out,F.out].filter(Boolean);
+    if(T.out){const q=locate(T.out.ref);wire(T.out,j,[P(rx,Math.max(q.y+GAP/2,my)),P(cx,my)])}
+    if(F.out){const q=locate(F.out.ref);wire(F.out,j,[P(lx,Math.max(q.y+GAP/2,my)),P(cx,my)])}
+    const reachable=exits.some(e=>!e.dead);
+    current=reachable?ep(j):exits.length?ep(j,{dead:true}):null;dead=!reachable;y=my+GAP;constants.clear();continue;
+   }
+   if(b.kind==='while'||b.kind==='for'){
+    let first=UNKNOWN,permanentTrue=false;
+    if(b.kind==='while'){first=truth(b.condition,constants);permanentTrue=truth(b.condition,new Map(),true)===true;}
+    else if(/^\[\s*\]$|^\(\s*\)$/.test(b.iterable))first=false;
+    const label=b.kind==='while'?'while '+b.condition+'?':'for '+b.target+' in '+b.iterable+'?';
+    const dec=shape('decision',label,cx,y,b,dead,{variant:'python-loop'});enter(dec,current);
+    if(b.kind==='for')dec.notes.push('TRUE means another item is available; Python assigns that item to the target automatically.');
+    if(first===false&&!dead){dec.notes.push('Zero iterations: the condition or literal iterable is known to have no first iteration.');warnings.push('Line '+b.line+': zero-iteration loop (simple literal analysis).')}
+    if(permanentTrue&&!dead)dec.notes.push('Literal condition cannot become false; only an explicit break or other termination can exit.');
+    if(b.kind==='while'&&first===true&&!permanentTrue&&!dead){
+     const match=b.condition.match(/^([A-Za-z_][\w]*)\s*(?:<=|>=|==|!=|<|>)\s*[+-]?\d+$/);
+     if(match){const name=match[1],changes=new RegExp('\\b'+name+'\\s*(?:[+*/%&|^\\-]?=)(?!=)');const hasWrite=items=>items.some(q=>changes.test(q.source)||['if','while','for'].includes(q.kind)&&[q.yes,q.no,q.body,q.otherwise].filter(Boolean).some(hasWrite)||q.kind==='for'&&q.target===name);
+      if(!hasWrite(b.body)){dec.notes.push('Condition is initially true and no direct update to '+name+' was found in this loop. It may not terminate; calls and other effects are not modeled.');warnings.push('Line '+b.line+': loop condition may never change (review '+name+').')}
+     }
+    }
+    const B=measure(b.body),rx=cx+DW/2+XG+B.l,y0=y+dec.h+GAP*1.5,rail=rx+B.r+64;
+    const inner={...ctx,loop:{breaks:[],continues:[]}};
+    const bd=dead||first===false;
+    let start=branch(dec,'right',rx,y0-GAP/2,'TRUE',bd);
+    // The assignment is implicit in Python iteration, not a fabricated increment.
+    let bodyY=y0;
+    if(b.kind==='for'&&options.detail){
+     const assign=shape('process',b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
+    }
+    const R=run(b.body,rx,bodyY,start,inner,bd);
+    let lower=R.y+GAP;const backs=[R.out,...inner.loop.continues].filter(Boolean);
+    for(let i=0;i<backs.length;i++){jump(backs[i],dec,rail+i*12,lower+i*15,bd)}
+    lower+=backs.length*15+GAP;
+    // The false exit from while True is deliberately not fabricated. Loop-else
+    // runs only on normal exhaustion; break bypasses it.
+    let normal=null,normalY=lower+GAP;
+    const falseDead=dead;
+    if(!permanentTrue){
+     const e=ep(port(dec,'bottom'),{label:'FALSE',dead:falseDead});
+     if(b.otherwise.length){const alt=run(b.otherwise,cx,normalY,e,ctx,falseDead);normal=alt.out;normalY=alt.y;}
+     else {const j=P(cx,normalY);wire(e,j);normal=ep(j,{dead:falseDead});}
+    }else if(b.otherwise.length){
+     const alt=run(b.otherwise,cx,normalY,null,ctx,true);normalY=alt.y;
+    }
+    const breaks=inner.loop.breaks,reachable=[normal,...breaks].filter(e=>e&&!e.dead);
+    const mergeY=Math.max(normalY,lower)+GAP*1.5,j=P(cx,mergeY);
+    if(normal)wire(normal,j);
+    for(let i=0;i<breaks.length;i++){
+     const bk=breaks[i],q=locate(bk.ref),bx=rail+60+i*10;
+     wire(bk,j,[P(q.x,q.y+GAP/3),P(bx,q.y+GAP/3),P(bx,mergeY)]);
+    }
+    if(permanentTrue&&!reachable.length&&!dead)warnings.push('Line '+b.line+': while condition is always true; no reachable normal exit was found.');
+    current=reachable.length?ep(j):null;dead=!current;y=mergeY+GAP;constants.clear();continue;
+   }
+   const label=b.kind==='defgroup'?b.items.map(q=>'Define '+q.signature).join('\n'):b.kind==='group'?b.items.map(q=>q.source).join('\n'):b.kind==='def'?'Define '+b.signature:b.source;
+   const src=['group','defgroup'].includes(b.kind)?{...b,source:b.items.map(q=>q.source).join('\n')}:b;
+   const kind=b.kind==='defgroup'?'function':b.kind==='group'?'process':simpleKind(b);
+   const n=shape(kind,label,cx,y,src,dead);
+   if(b.kind==='def'||b.kind==='defgroup')n.notes.push('Defines functions now; each body runs only when called.');
+   if(b.kind==='statement'){
+    n.callTargets=[...names].filter(name=>new RegExp('(?:^|[^.\\w])'+name+'\\s*\\(').test(b.mask||b.source));
+    if(n.callTargets.length)n.notes.push('Local function reference by name; locate its function section in the same diagram. The dashed CALL link, if present, identifies a source-level name, not an execution path.');
+   }
+   if(/\.(?:onkey|onclick|ontimer|onkeypress|pressed|when_pressed)\s*\(/.test(b.mask||''))n.notes.push('Registers or schedules a callback; does not imply immediate execution of its body.');
+   enter(n,current);y+=n.h+GAP;current=ep(port(n),{dead});
+   if(b.kind==='break'||b.kind==='continue'){
+    if(ctx.loop)ctx.loop[b.kind==='break'?'breaks':'continues'].push(current);
+    current=null;
+   }else if(b.kind==='return')current=null;
+   if(b.kind==='group'){
+    constants.clear();for(const item of b.items){const a=assigned(item);if(a)constants.set(...a)}
+   }else if(b.kind==='statement'){
+    // Only simple literal assignments immediately preceding a check are tracked.
+    const a=assigned(b);if(a)constants.set(...a);else constants.clear();
+   }else constants.clear();
+  }return {out:current,y};
+ }
+ function section(script){
+  const m=measure(script.statements),cx=m.l+65,startIndex=nodes.length,edgeIndex=edges.length;
+  const def=script.definition;
+  const title=def?'Function: '+def.signature:'Start';
+  const start=shape('terminal',title,cx,50,def||{},false);
+  const R=run(script.statements,cx,start.y+start.h+GAP,ep(port(start)),{loop:null});
+  if(R.out&&!R.out.dead){const end=shape('terminal',def?'Return to caller (None)':'End',cx,R.y,{},false);enter(end,R.out)}
+  else if(R.out?.dead){const end=shape('terminal',def?'Return (unreachable)':'End (unreachable)',cx,R.y,{},true);enter(end,R.out)}
+  const ns=nodes.slice(startIndex),es=edges.slice(edgeIndex);
+  let maxX=Math.max(...ns.map(n=>n.x+n.w)),maxY=Math.max(...ns.map(n=>n.y+n.h)),minX=Math.min(...ns.map(n=>n.x));
+  for(const e of es)for(const p of e.points){const q=locate(p);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);minX=Math.min(minX,q.x)}
+  return {start,ns,es,width:maxX-minX+80,height:maxY+60,shift:40-minX};
+ }
+ // Make all sections on one diagram. Pack functions below or beside the main
+ // program; named predefined-process shapes are references, not execution wires.
+ const parts=project.scripts.map(s=>{const m=measure(s.statements);if(m.l+m.r>100000)throw Error('Nested branching is too wide for a single diagram. Try a smaller module.');return {script:s,...section(s)}});
+ const area=parts.reduce((sum,p)=>sum+(p.width+64)*(p.height+85),0);
+ const target=Math.max(1200,Math.max(...parts.map(p=>p.width+80)),Math.sqrt(area*1.7));
+ let x=28,y=28,rowH=0,maxX=0,maxY=0;
+ for(const part of parts){
+  if(x>28&&x+part.width>target){x=28;y+=rowH+85;rowH=0;}
+  const dx=x+part.shift,dy=y;
+  for(const n of part.ns){n.x+=dx;n.y+=dy}
+  for(const e of part.es)for(const q of e.points)if(!q.node){q.x+=dx;q.y+=dy}
+  groups.push({title:part.script.title,start:part.start.id});
+  x+=part.width+64;rowH=Math.max(rowH,part.height);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y+part.height);
+ }
+ // Draw uncluttered source-level CALL references where they can be routed
+ // without passing through another shape. Matching names remain the reference
+ // in larger diagrams or when a dashed connector would obscure the chart.
+ const targets=new Map(parts.filter(p=>p.script.definition).map(p=>[p.script.definition.name,p.start]));
+ function clearRoute(ps,source,target){
+  for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i];for(const n of nodes){
+   if(n===source||n===target)continue;
+   if(Math.abs(a.x-b.x)<.1&&a.x>n.x-4&&a.x<n.x+n.w+4&&Math.max(a.y,b.y)>n.y-4&&Math.min(a.y,b.y)<n.y+n.h+4)return false;
+   if(Math.abs(a.y-b.y)<.1&&a.y>n.y-4&&a.y<n.y+n.h+4&&Math.max(a.x,b.x)>n.x-4&&Math.min(a.x,b.x)<n.x+n.w+4)return false;
+  }}return true;
+ }
+ if(parts.length<=10){
+  let links=0;
+  for(const n of nodes)for(const name of n.callTargets||[]){
+   const t=targets.get(name);if(!t||t===n||links>=12)continue;
+   const right=t.x>n.x+n.w+40,left=n.x>t.x+t.w+40;if(!right&&!left)continue;
+   const f=port(n,right?'right':'left'),to=port(t,right?'left':'right'),a=locate(f),b=locate(to),mid=(a.x+b.x)/2;
+   const ps=[a,P(mid,a.y),P(mid,b.y),b];
+   if(clearRoute(ps,n,t)){edges.push({points:[f,P(mid,a.y),P(mid,b.y),to],label:'CALL',arrow:false,style:'call'});links++}
+  }
+ }
+ const width=Math.max(560,maxX),height=Math.max(580,maxY+30);
+ if(nodes.length>2200||width>100000||height>100000)throw Error('The chart is too large to visualize. Try a smaller module or simplify the source.');
+ if(nodes.length>140)warnings.push('Large program: the single editable slide may be difficult to read at normal presentation size. Zoom in or adjust shapes in the exported file.');
+ return {title:'Complete Python program',nodes,edges,groups,width,height,classroom:true,python:true,warnings:[...new Set(warnings)]};
+}
+const api={read:parsePython,overview:build,logicalLines,truth};
+if(typeof module!=='undefined')module.exports=api;else root.PythonFlow=api;
+})(typeof window!=='undefined'?window:globalThis);

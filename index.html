@@ -1,33 +1,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Turn VEXcode V5 Blocks projects into editable flowcharts."><title>Block to Flow — VEXcode flowchart studio</title>
-<meta name="theme-color" content="#123c29">
-<link rel="icon" type="image/png" sizes="32x32" href="https://mamante.github.io/web-assets/block-to-flow/favicon-32.png">
-<link rel="icon" type="image/png" sizes="64x64" href="https://mamante.github.io/web-assets/block-to-flow/favicon.png">
-<link rel="apple-touch-icon" href="https://mamante.github.io/web-assets/block-to-flow/icon-256.png">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Turn VEXcode V5 Blocks and Python programs into editable flowcharts."><title>Code to Flow — Code visualization studio</title>
+<meta name="theme-color" content="#243140">
+<link rel="icon" type="image/png" sizes="32x32" href="https://mamante.github.io/web-assets/block-to-flow/favicon-32.png?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="https://mamante.github.io/web-assets/block-to-flow/favicon.png?v=2">
+<link rel="apple-touch-icon" href="https://mamante.github.io/web-assets/block-to-flow/icon-256.png?v=2">
 <link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script><script defer src="pptx-base.js"></script><script defer src="pptx.js"></script><script defer src="app.js"></script>
+<script defer src="engine.js"></script><script defer src="python-engine.js"></script><script defer src="pptx-base.js"></script><script defer src="pptx.js"></script><script defer src="app.js"></script>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="./" aria-label="Block to Flow home"><span class="brandmark"><img src="https://mamante.github.io/web-assets/block-to-flow/icon-256.png" alt="" width="46" height="46"></span><span>Block<span class="to"> to </span>Flow<small>VEXcode flowchart studio</small></span></a>
+  <a class="brand" href="./" aria-label="Code to Flow home"><span class="brandmark"><img src="https://mamante.github.io/web-assets/block-to-flow/icon-256.png?v=2" alt="" width="46" height="46"></span><span>Code<span class="to"> to </span>Flow<small>Code visualization studio</small></span></a>
   <div class="header-actions"><button class="ghost light" id="help">How to use</button><button class="ghost light" id="about">About</button><button class="primary" id="exportTop"><span class="icon download"></span> Export flowchart <span class="chev">⌄</span></button></div>
 </header>
 <main class="workspace">
 <aside class="sidebar">
   <div class="sideinner">
-    <div class="side-title"><h2>Project</h2><span class="tag">V5 BLOCKS</span></div>
-    <label id="drop" class="dropzone" tabindex="0"><input id="file" type="file" accept=".v5blocks,application/json" aria-label="Upload VEXcode V5 project"><span class="uploadicon"><svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Upload a project</strong><span>Drop a .v5blocks file here</span><span class="browse">Choose file</span></label>
-    <div class="samples"><label for="sample">Or explore an example</label><select id="sample"><option value="">Choose sample project</option><option value="sequence">Run a motor</option><option value="loop">Motor repeat loop</option><option value="decision">Sensor decision</option><option value="events">Robot shuffle example</option></select></div>
+    <div class="side-title"><h2>Project</h2><span class="tag" id="languageTag">V5 BLOCKS</span></div>
+    <label id="drop" class="dropzone" tabindex="0"><input id="file" type="file" accept=".v5blocks,.py,text/x-python,application/json" aria-label="Upload VEXcode Blocks or Python project"><span class="uploadicon"><svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><strong>Upload a project</strong><span>Drop a .v5blocks or .py file here</span><span class="browse">Choose file</span></label>
+    <button class="tool paste-button" id="pastePython">Paste Python code</button>
+    <p class="python-error" id="inputError" role="alert" hidden></p>
+    <div class="samples"><label for="sample">Or explore an example</label><select id="sample"><option value="">Choose sample project</option><optgroup label="VEXcode V5 Blocks"><option value="sequence">Run a motor</option><option value="loop">Motor repeat loop</option><option value="decision">Sensor decision</option><option value="events">Robot shuffle example</option></optgroup><optgroup label="Python"><option value="py_count">Countdown while loop</option><option value="py_nested">Nested decisions and loops</option><option value="py_functions">Functions and calls</option><option value="py_infinite">Zero and infinite loops</option></optgroup></select></div>
     <div class="project-card"><div class="file-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 14l2 2-2 2m5-4 2 2-2 2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div><div class="file-info"><strong id="projectName">Run a motor</strong><span id="projectMeta">Example project</span></div></div>
-    <div class="side-title script-heading"><h2>Event scripts</h2><span class="count" id="scriptCount">1</span></div>
-    <p class="side-copy">All event scripts share one flowchart. Select an event to locate its entry point.</p>
+    <div class="side-title script-heading"><h2 id="scriptHeading">Event scripts</h2><span class="count" id="scriptCount">1</span></div>
+    <p class="side-copy" id="scriptDescription">All event scripts share one flowchart. Select an event to locate its entry point.</p>
     <div id="scripts" class="scripts"></div>
     <div class="side-title option-title"><h2>Diagram options</h2></div>
     <label class="switchrow"><span>Monochrome</span><input type="checkbox" id="mono" class="switch" checked></label>
-    <label class="switchrow"><span>Detailed blocks</span><input type="checkbox" id="detail" class="switch"></label><p class="side-copy detail-copy">Classroom view groups spin and wait actions and omits screen formatting. Turn on detailed blocks to see each instruction.</p>
-    <label class="switchrow"><span>Show screen commands</span><input type="checkbox" id="screen" class="switch" checked></label>
+    <label class="switchrow"><span id="detailLabel">Detailed blocks</span><input type="checkbox" id="detail" class="switch"></label><p class="side-copy detail-copy" id="detailHelp">Classroom view groups spin and wait actions and omits screen formatting. Turn on detailed blocks to see each instruction.</p>
+    <label class="switchrow" id="screenOption"><span>Show screen commands</span><input type="checkbox" id="screen" class="switch" checked></label>
     <div id="warnings" class="warnings" hidden></div>
   </div>
   <div class="privacy"><span class="lock">◈</span> Projects stay in your browser.</div>
@@ -37,13 +39,13 @@
  <div class="canvas-shell">
   <div class="toolbar"><div class="tools-left"><button id="fit" class="tool active" title="Fit diagram to workspace">Fit diagram</button><div class="sep"></div><button id="reset" class="tool" title="Reset node positions and labels">Reset layout</button><button id="expand" class="tool" aria-pressed="false" title="Expand diagram workspace">Expand canvas</button></div><div class="tools-right"><button class="tool icon-button" id="minus" aria-label="Zoom out">−</button><span id="zoom">100%</span><button class="tool icon-button" id="plus" aria-label="Zoom in">+</button><div class="sep"></div><button id="exportSvg" class="tool" title="Download SVG image">SVG</button><button id="exportPng" class="tool" title="Download PNG image">PNG</button></div></div>
   <div class="viewport" id="viewport" tabindex="0" aria-label="Flowchart canvas. Drag nodes to move them. Select a node to edit its label."><div class="drawing" id="drawing"><svg id="chart" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Program flowchart"></svg></div></div>
-  <footer class="canvas-footer"><div class="legend"><span><i class="legend-shape terminator"></i> Start / end</span><span><i class="legend-shape process"></i> Process</span><span><i class="legend-shape decision"></i> Decision</span><span><i class="legend-shape repeat"></i> Repeat</span><span><i class="legend-line listener"></i> Event listener</span></div><span id="nodeCount">5 shapes</span></footer>
+  <footer class="canvas-footer"><div class="legend"><span><i class="legend-shape terminator"></i> Start / end</span><span><i class="legend-shape process"></i> Process</span><span><i class="legend-shape decision"></i> Decision</span><span id="legendRepeat"><i class="legend-shape repeat"></i> Repeat</span><span id="legendListener"><i class="legend-line listener"></i> Event listener</span><span id="legendIO" hidden><i class="legend-shape io"></i> Input / output</span><span id="legendFunction" hidden><i class="legend-shape function"></i> Function</span><span id="legendReturn" hidden><i class="legend-line loop"></i> Loop return</span><span id="legendCall" hidden><i class="legend-line listener"></i> Function reference</span><span id="legendUnreachable" hidden><i class="legend-line unreachable"></i> Unreachable</span></div><span id="nodeCount">5 shapes</span></footer>
  </div>
 </section>
 <aside class="inspector">
  <div class="inspector-header"><h2>Inspector</h2><span class="inspect-symbol">⌘</span></div>
  <div id="inspectContent"></div>
- <div class="export-panel"><div class="export-mark"><svg width="25" height="25" fill="none" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 21h8m-4-4v4M8 9h8m-4 0v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div><h3>Export to Google Slides</h3><p>All scripts on one editable slide, with native shapes, text, and connectors. Open the file in Google Slides.</p><button class="primary full" id="pptxAll">Download full flowchart</button><button class="text-button" id="exportGuide">Google Slides instructions</button></div>
+ <div class="export-panel"><div class="export-mark"><svg width="25" height="25" fill="none" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 21h8m-4-4v4M8 9h8m-4 0v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div><h3>Export to Google Slides</h3><p>Complete program on one editable slide, with native shapes, text, and connectors. Open the file in Google Slides.</p><button class="primary full" id="pptxAll">Download full flowchart</button><button class="text-button" id="exportGuide">Google Slides instructions</button></div>
 </aside>
 </main>
 <dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button id="closeModal" class="tool icon-button" aria-label="Close dialog">×</button></div><div id="modalContent"></div></dialog>

@@ -348,11 +348,12 @@ function overview(project,options={screen:true,detail:false}){
  return {title:'Complete program',nodes,edges,groups,classroom:true,width:maxX-minX+76,height:maxY-minY+76};
 }
 function nodePalette(n,mono){
+ if(n.unreachable)return {fill:'#ffffff',stroke:'#777777',text:'#555555'};
  if(n.variant==='loop')return {fill:'#ffffff',stroke:'#d8252e',text:'#d8252e'};
  if(mono)return {fill:'#ffffff',stroke:'#111111',text:'#111111'};
  return palette(n.kind,false);
 }
-function edgeColor(e,mono){return e.style==='loop'?'#d8252e':mono?'#222222':'#52677b'}
+function edgeColor(e,mono){return e.unreachable?'#777777':e.style==='loop'?'#d8252e':mono?'#222222':'#52677b'}
 
 function resolve(g,q){if(!q.node)return q;const n=g.nodes.find(n=>n.id===q.node);return q.side==='left'?{x:n.x,y:n.y+n.h/2}:q.side==='right'?{x:n.x+n.w,y:n.y+n.h/2}:q.side==='top'?{x:n.x+n.w/2,y:n.y}:{x:n.x+n.w/2,y:n.y+n.h}}
 function points(g,e){return e.points.map(q=>resolve(g,q)).filter((p,i,a)=>!i||p.x!==a[i-1].x||p.y!==a[i-1].y)}

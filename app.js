@@ -1,10 +1,12 @@
 "use strict";
-const $=id=>document.getElementById(id),E=FlowEngine,svg=$('chart'),vp=$('viewport'),drawing=$('drawing');
+const $=id=>document.getElementById(id),E=FlowEngine,PY=PythonFlow,svg=$('chart'),vp=$('viewport'),drawing=$('drawing');
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const S='http://www.w3.org/2000/svg';
 let project,filename='Run a motor',graphs=[],active=0,selected=null,zoom=1,drag=null,toastTimer,sourceKind='Example project';
 const opts=()=>({screen:$('screen').checked,detail:$('detail').checked});const mono=()=> $('mono').checked;
 const graph=()=>graphs[active];
+const isPython=()=>project?.language==='python';
+const makeGraph=(p)=>p.language==='python'?PY.overview(p,opts()):E.overview(p,opts());
 const node=()=>graph()?.nodes.find(n=>n.id===selected);
 const field=(name,value)=>'<field name="'+name+'">'+safe(value)+'</field>';
 const val=(name,t,inner)=>'<value name="'+name+'"><shadow type="'+t+'">'+inner+'</shadow></value>';
@@ -26,18 +28,66 @@ const sampleDefs={
  decision:{name:'Sensor decision',xml:()=>event('v5_events_when_started','',[spin('fwd'),['v5_control_if_else',cond+stack('SUBSTACK',[stop,print('Bumper pressed')])+stack('SUBSTACK2',[wait(2),stop])],end])},
  events:{name:'Robot shuffle example',xml:()=>event('v5_events_when_started','',[print('Driving forward for 10 seconds'),spin('fwd'),wait(10),print('Robot stopped'),stop])+event('v5_events_when_bumper',field('BUMPER','BumperA')+field('EVENTTYPE','pressed'),[print('Bumper pressed'),stop,print('Motor stopped'),['v5_control_repeat',num('TIMES',4)+stack('SUBSTACK',[print('Reverse for 4 seconds'),spin('rev'),wait(4),print('Robot stopped'),stop,print('Forward for 4 seconds'),spin('fwd'),wait(4),print('Robot stopped'),stop])],print('Shuffle complete'),stop])+event('v5_events_when_limit',field('LIMIT','LimitSwitchH')+field('EVENTTYPE','pressed'),[print('Limit switch pressed'),print('Robot stopping'),stop,print('Program ending'),wait(2),end])}
 };
+const pythonSamples={
+ py_count:{name:'Countdown while loop',code:`remaining = 5
+while remaining > 0:
+    print(remaining)
+    remaining -= 1
+print("Done")`},
+ py_nested:{name:'Nested decisions and loops',code:`answer = input("Make a pattern? ")
+if answer == "yes":
+    for row in range(3):
+        for column in range(4):
+            if column % 2 == 0:
+                print("X")
+            else:
+                print(".")
+else:
+    print("Skipped")`},
+ py_functions:{name:'Functions and calls',code:`def count_above(readings, limit):
+    hits = 0
+    for value in readings:
+        if value > limit:
+            hits += 1
+    return hits
+
+measurements = [3, 7, 2, 9]
+result = count_above(measurements, 5)
+print(result)`},
+ py_infinite:{name:'Zero and infinite loops',code:`position = 10
+while position < 5:
+    position += 1
+
+while True:
+    print("Loop continues")
+
+print("This is unreachable")`}
+};
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4400)}
-function sample(key){const d=sampleDefs[key];if(!d)return;try{load(E.read(JSON.stringify({mode:'Blocks',platform:'V5',workspace:'<xml xmlns="https://developers.google.com/blockly/xml">'+d.xml()+'</xml>'})),d.name,'Example project');$('sample').value=key}catch(err){toast(err.message)}}
-function load(obj,name,kind){project=obj;filename=name;sourceKind=kind;active=0;selected=null;graphs=[E.overview(project,opts())];updateSidebar();showChart(true)}
+function sample(key){const d=sampleDefs[key]||pythonSamples[key];if(!d)return;try{const obj=pythonSamples[key]?PY.read(d.code):E.read(JSON.stringify({mode:'Blocks',platform:'V5',workspace:'<xml xmlns="https://developers.google.com/blockly/xml">'+d.xml()+'</xml>'}));load(obj,d.name,'Example project');$('sample').value=key;clearInputError()}catch(err){showInputError(err.message)}}
+function load(obj,name,kind){const g=makeGraph(obj);project=obj;filename=name;sourceKind=kind;active=0;selected=null;graphs=[g];updateSidebar();showChart(true)}
+function clearInputError(){const el=$('inputError');el.hidden=true;el.textContent=''}
+function showInputError(message){const el=$('inputError');el.textContent=message;el.hidden=false;toast(message)}
 function updateSidebar(){
+ const py=isPython();
+ $('languageTag').textContent=py?'PYTHON':'V5 BLOCKS';
+ $('scriptHeading').textContent=py?'Program sections':'Event scripts';
+ $('scriptDescription').textContent=py?'Main program and function bodies share one diagram. Select a section to locate it.':'All event scripts share one flowchart. Select an event to locate its entry point.';
+ $('detailLabel').textContent=py?'Detailed statements':'Detailed blocks';
+ $('detailHelp').textContent=py?'Classroom view groups adjacent literal assignments and function definitions. Detailed view shows each statement and the implicit next-item step of for loops.':'Classroom view groups spin and wait actions and omits screen formatting. Turn on detailed blocks to see each instruction.';
+ $('screenOption').hidden=py;
+ for(const id of ['legendRepeat','legendListener'])$(id).hidden=py;
+ for(const id of ['legendIO','legendFunction','legendReturn','legendUnreachable','legendCall'])$(id).hidden=!py;
  $('projectName').textContent=filename;$('projectName').title=filename;$('projectMeta').textContent=sourceKind+(project.version?' · v'+project.version:'');$('scriptCount').textContent=project.scripts.length;
  $('scripts').replaceChildren(...project.scripts.map((s,i)=>{
   const b=document.createElement('button');b.className='script';b.innerHTML='<span class="script-icon">'+(s.source.includes('started')?'▶':s.source.includes('bumper')?'◉':s.source.includes('limit')?'◇':'▸')+'</span><span class="script-label">'+safe(s.title)+'<small>Locate in diagram</small></span>';b.onclick=()=>{const id=graph().groups[i]?.start;const n=graph().nodes.find(n=>n.id===id);if(!n)return;selected=id;zoom=Math.max(zoom,.8);render();inspect();requestAnimationFrame(()=>{const box=svg.getBoundingClientRect(),view=vp.getBoundingClientRect();vp.scrollTo({left:Math.max(0,vp.scrollLeft+box.left-view.left+(n.x+n.w/2)*zoom-vp.clientWidth/2),top:Math.max(0,vp.scrollTop+box.top-view.top+n.y*zoom-40),behavior:'smooth'})});};return b;
  }));
- $('warnings').hidden=!project.warnings.length;$('warnings').innerHTML=project.warnings.length?'<details><summary>'+project.warnings.length+' conversion '+(project.warnings.length===1?'note':'notes')+'</summary><ul>'+project.warnings.map(w=>'<li>'+safe(w)+'</li>').join('')+'</ul></details>':'';
+ const warnings=[...new Set([...(project.warnings||[]),...(graph().warnings||[])])];
+ $('warnings').hidden=!warnings.length;$('warnings').innerHTML=warnings.length?'<details'+(graph().warnings?.length?' open':'')+'><summary>'+warnings.length+' conversion '+(warnings.length===1?'note':'notes')+'</summary><ul>'+warnings.map(w=>'<li>'+safe(w)+'</li>').join('')+'</ul></details>':'';
+
 }
 function shape(n,selectedFlag=false){
- const {x,y,w,h}=n, p=E.nodePalette(n,mono()),cls='node-shape',at=' class="'+cls+'" fill="'+p.fill+'" stroke="'+p.stroke+'" stroke-width="2"';
+ const {x,y,w,h}=n, p=E.nodePalette(n,mono()),cls='node-shape',at=' class="'+cls+'" fill="'+p.fill+'" stroke="'+p.stroke+'" stroke-width="2"'+(n.unreachable?' stroke-dasharray="6 5"':'');
  let base;
  if(n.kind==='decision')base='<polygon points="'+(x+w/2)+','+y+' '+(x+w)+','+(y+h/2)+' '+(x+w/2)+','+(y+h)+' '+x+','+(y+h/2)+'"'+at+'/>';
  else if(n.kind==='terminal'){base='<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'"'+at+'/>';}
@@ -45,25 +95,25 @@ function shape(n,selectedFlag=false){
  else {const rx=n.kind==='unknown'?3:0;base='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'"'+at+'/>';if(n.kind==='function')base+='<path d="M'+(x+12)+' '+y+' V'+(y+h)+' M'+(x+w-12)+' '+y+' V'+(y+h)+'" stroke="'+p.stroke+'" stroke-width="1.5"/>'}
  const lines=E.wrap(n.label,n.wrapAt|| (n.kind==='decision'?23:32)),fs=Math.min(n.fontSize||16,Math.max(10,(h-20)/lines.length*0.83)),lineH=fs*1.2;
  const label='<text x="'+(x+w/2)+'" y="'+(y+h/2-(lines.length-1)*lineH/2+fs*.34)+'" font-family="Arial, sans-serif" font-size="'+fs+'" font-weight="400" fill="'+p.text+'" text-anchor="middle">'+lines.map((l,i)=>'<tspan x="'+(x+w/2)+'"'+(i?' dy="'+lineH+'"':'')+'>'+safe(l)+'</tspan>').join('')+'</text>';
- return '<g class="node'+(selectedFlag?' selected':'')+'" data-node="'+n.id+'" tabindex="0" role="button" aria-label="'+safe(n.kind+': '+n.label)+'"><title>'+safe(n.label+(n.notes.length?' · Comment: '+n.notes.join(' / '):''))+'</title>'+base+label+'</g>';
+ return '<g class="node'+(n.unreachable?' unreachable':'')+(selectedFlag?' selected':'')+'" data-node="'+n.id+'" tabindex="0" role="button" aria-label="'+safe(n.kind+': '+n.label)+'"><title>'+safe(n.label+(n.notes.length?' · Comment: '+n.notes.join(' / '):''))+'</title>'+base+label+'</g>';
 }
 function graphic(g,{interactive=false,white=false}={}){
  const marker=(id,color)=>'<marker id="'+id+'" markerWidth="7" markerHeight="7" refX="6.1" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L7 3.5L0 7z" fill="'+color+'"/></marker>';
- const defs='<defs>'+marker('arrow',mono()?'#222222':'#52677b')+marker('loopArrow','#d8252e')+'</defs>';
+ const defs='<defs>'+marker('arrow',mono()?'#222222':'#52677b')+marker('loopArrow','#d8252e')+marker('unreachableArrow','#777777')+'</defs>';
  let paths='',labels='';
- for(const e of g.edges){const ps=E.points(g,e);if(ps.length<2)continue;const color=E.edgeColor(e,mono());paths+='<polyline points="'+ps.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+(e.style==='loop'?2.9:1.7)+'" stroke-linejoin="round" stroke-linecap="round"'+(e.style==='listener'?' stroke-dasharray="5 5"':'')+(e.arrow?' marker-end="url(#'+(e.style==='loop'?'loopArrow':'arrow')+')"':'')+'/>';
-  if(e.label){const pos=E.labelPos(g,e);labels+='<rect x="'+(pos.x-19)+'" y="'+(pos.y-12)+'" width="38" height="19" rx="2" fill="#fff"/><text x="'+pos.x+'" y="'+(pos.y+2)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="bold" fill="'+color+'">'+safe(e.label)+'</text>'}
+ for(const e of g.edges){const ps=E.points(g,e);if(ps.length<2)continue;const color=E.edgeColor(e,mono());paths+='<polyline points="'+ps.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+(e.style==='loop'?2.9:1.7)+'" stroke-linejoin="round" stroke-linecap="round"'+(e.style==='listener'||e.style==='call'||e.unreachable?' stroke-dasharray="5 5"':'')+(e.arrow?' marker-end="url(#'+(e.unreachable?'unreachableArrow':e.style==='loop'?'loopArrow':'arrow')+')"':'')+'/>';
+  if(e.label){const pos=E.labelPos(g,e),lw=Math.max(38,e.label.length*8+12);labels+='<rect x="'+(pos.x-lw/2)+'" y="'+(pos.y-12)+'" width="'+lw+'" height="19" rx="2" fill="#fff"/><text x="'+pos.x+'" y="'+(pos.y+2)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="bold" fill="'+color+'">'+safe(e.label)+'</text>'}
  }
  return defs+(white?'<rect width="100%" height="100%" fill="#fff"/>':'')+paths+labels+g.nodes.map(n=>shape(n,interactive&&n.id===selected)).join('');
 }
 function render(){const g=graph();if(!g)return;svg.setAttribute('viewBox','0 0 '+g.width+' '+g.height);svg.setAttribute('width',Math.ceil(g.width*zoom));svg.setAttribute('height',Math.ceil(g.height*zoom));svg.innerHTML=graphic(g,{interactive:true});drawing.style.width=Math.max(vp.clientWidth,g.width*zoom+24)+'px';drawing.style.minHeight=Math.max(vp.clientHeight,g.height*zoom+24)+'px';$('zoom').textContent=Math.round(zoom*100)+'%';$('nodeCount').textContent=g.nodes.length+' shapes';}
 function fit(auto=false){const g=graph();if(!g)return;const fitted=Math.max(.12,Math.min(1.12,(vp.clientWidth-35)/g.width,(vp.clientHeight-32)/g.height));zoom=fitted;render();vp.scrollTo(0,0)}
-function showChart(doFit){$('chartName').textContent=graph().title;$('description').textContent=project.scripts.length+' event '+(project.scripts.length===1?'script':'scripts')+' · one flowchart'+(opts().detail?' · detailed blocks':' · classroom view');$('status').innerHTML='<span class="statusdot"></span> Ready to edit';render();inspect();if(doFit)requestAnimationFrame(()=>fit(true))}
+function showChart(doFit){$('chartName').textContent=graph().title;$('description').textContent=isPython()?'Python · '+project.scripts.length+' program '+(project.scripts.length===1?'section':'sections')+' · one flowchart'+(opts().detail?' · detailed statements':' · classroom view'):project.scripts.length+' event '+(project.scripts.length===1?'script':'scripts')+' · one flowchart'+(opts().detail?' · detailed blocks':' · classroom view');$('status').innerHTML='<span class="statusdot"></span> Ready to edit';render();inspect();if(doFit)requestAnimationFrame(()=>fit(true))}
 function inspect(){
  const n=node(),el=$('inspectContent');
  if(!n){el.innerHTML='<div class="inspect-empty"><div class="cursor-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="m5 3 15 11-7 1-3 6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div><strong>Select a flowchart shape</strong><p>Click a shape to edit its text. Drag it to reposition it; connectors follow the shape.</p></div>';return}
- const kind=({terminal:'Start / end',process:'Process',decision:'Decision',io:'Input / output',function:'My Block',unknown:'Needs review'})[n.kind];
- el.innerHTML='<div class="inspect-card"><div class="inspect-type"><span class="legend-shape '+safe(n.kind)+'"></span>'+safe(kind)+'</div><div><label for="labelEdit">Shape text</label><textarea id="labelEdit" maxlength="180">'+safe(n.label)+'</textarea></div><button class="tool" id="applyLabel">Apply text</button>'+(n.source?'<div class="inspect-meta"><strong>Source block</strong>'+safe(n.source)+'</div>':'')+(n.notes.length?'<div class="inspect-meta"><strong>Source comments</strong>'+n.notes.map(safe).join('<br>')+'</div>':'')+'<div class="inspect-meta"><strong>Position</strong>'+Math.round(n.x)+', '+Math.round(n.y)+'</div></div>';
+ const kind=({terminal:'Start / end',process:'Process',decision:'Decision',io:'Input / output',function:isPython()?'Function / subprocess':'My Block',unknown:'Needs review'})[n.kind];
+ el.innerHTML='<div class="inspect-card"><div class="inspect-type"><span class="legend-shape '+safe(n.kind)+'"></span>'+safe(kind)+'</div><div><label for="labelEdit">Shape text</label><textarea id="labelEdit" maxlength="180">'+safe(n.label)+'</textarea></div><button class="tool" id="applyLabel">Apply text</button>'+(n.source?'<div class="inspect-meta"><strong>'+ (isPython()?'Python source':'Source block') +'</strong>'+safe(n.source)+'</div>':'')+(n.notes.length?'<div class="inspect-meta"><strong>Source comments</strong>'+n.notes.map(safe).join('<br>')+'</div>':'')+'<div class="inspect-meta"><strong>Position</strong>'+Math.round(n.x)+', '+Math.round(n.y)+'</div></div>';
  $('applyLabel').onclick=()=>{const val=$('labelEdit').value.trim();if(!val){toast('Enter a non-empty shape label.');return}const lines=E.wrap(val,n.wrapAt||(n.kind==='decision'?23:32));if(lines.length*18>n.h-14){toast('Shorten the label to fit this shape, or edit it in Slides.');return}n.label=val;render();toast('Shape text updated.')}
 }
 function select(id){selected=id;render();inspect()}
@@ -71,10 +121,10 @@ vp.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-node]');i
 vp.addEventListener('pointermove',e=>{if(!drag)return;const n=node();if(!n)return;const dx=(e.clientX-drag.x)/zoom,dy=(e.clientY-drag.y)/zoom;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){n.x=Math.max(6,drag.nx+dx);n.y=Math.max(6,drag.ny+dy);E.resize(graph());render()}});
 const finishDrag=()=>{if(drag?.moved)inspect();drag=null};vp.addEventListener('pointerup',finishDrag);vp.addEventListener('pointercancel',finishDrag);
 svg.addEventListener('keydown',e=>{const el=e.target.closest('[data-node]');if(!el)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();select(el.dataset.node);$('labelEdit')?.focus()}else if(/^Arrow/.test(e.key)){e.preventDefault();selected=el.dataset.node;const n=node(),amount=e.shiftKey?20:5;n.x=Math.max(5,n.x+({'ArrowLeft':-amount,'ArrowRight':amount}[e.key]||0));n.y=Math.max(5,n.y+({'ArrowUp':-amount,'ArrowDown':amount}[e.key]||0));E.resize(graph());render();inspect();svg.querySelector('[data-node="'+n.id+'"]')?.focus()}});
-$('expand').onclick=()=>{const expanded=document.querySelector('.workspace').classList.toggle('full-canvas');$('expand').textContent=expanded?'Restore panels':'Expand canvas';$('expand').setAttribute('aria-pressed',String(expanded));requestAnimationFrame(()=>fit(false))};$('fit').onclick=()=>fit(false);$('minus').onclick=()=>{zoom=Math.max(.12,zoom/1.25);render()};$('plus').onclick=()=>{zoom=Math.min(3,zoom*1.25);render()};$('reset').onclick=()=>{if(!confirm('Reset the complete flowchart to its automatically generated labels and positions?'))return;graphs=[E.overview(project,opts())];selected=null;showChart(true);updateSidebar();toast('Automatic layout restored.')};
-$('mono').onchange=()=>render();const regenerate=()=>{graphs=[E.overview(project,opts())];selected=null;updateSidebar();showChart(true);toast('Complete flowchart regenerated.')};$('screen').onchange=regenerate;$('detail').onchange=regenerate;
+$('expand').onclick=()=>{const expanded=document.querySelector('.workspace').classList.toggle('full-canvas');$('expand').textContent=expanded?'Restore panels':'Expand canvas';$('expand').setAttribute('aria-pressed',String(expanded));requestAnimationFrame(()=>fit(false))};$('fit').onclick=()=>fit(false);$('minus').onclick=()=>{zoom=Math.max(.12,zoom/1.25);render()};$('plus').onclick=()=>{zoom=Math.min(3,zoom*1.25);render()};$('reset').onclick=()=>{if(!confirm('Reset the complete flowchart to its automatically generated labels and positions?'))return;graphs=[makeGraph(project)];selected=null;showChart(true);updateSidebar();toast('Automatic layout restored.')};
+$('mono').onchange=()=>render();const regenerate=()=>{graphs=[makeGraph(project)];selected=null;updateSidebar();showChart(true);toast('Complete flowchart regenerated.')};$('screen').onchange=regenerate;$('detail').onchange=regenerate;
 $('sample').onchange=()=>sample($('sample').value);
-async function openFile(file){if(!file)return;if(!file.name.toLowerCase().endsWith('.v5blocks')){toast('Choose a .v5blocks project file.');return}if(file.size>8*1024*1024){toast('This version supports projects up to 8 MB.');return}try{const obj=E.read(await file.text());load(obj,file.name.replace(/\.v5blocks$/i,''),'Uploaded project');$('sample').value='';toast('Project converted: '+obj.scripts.length+' event script'+(obj.scripts.length===1?'':'s')+'.')}catch(err){toast(err.message||'Could not read file.')}finally{$('file').value=''}}
+async function openFile(file){if(!file)return;const ext=file.name.toLowerCase();if(!ext.endsWith('.v5blocks')&&!ext.endsWith('.py')){showInputError('Choose a .v5blocks or .py file.');return}if(file.size>8*1024*1024){showInputError('This version supports projects up to 8 MB (Python text limit: 300,000 characters).');return}try{const text=await file.text(),py=ext.endsWith('.py'),obj=py?PY.read(text):E.read(text);load(obj,file.name.replace(/\.(?:v5blocks|py)$/i,''),'Uploaded project');$('sample').value='';clearInputError();toast('Project converted: '+obj.scripts.length+' '+(py?'program section':'event script')+(obj.scripts.length===1?'':'s')+'.')}catch(err){showInputError(err.message||'Could not read file.')}finally{$('file').value=''}}
 $('file').onchange=e=>openFile(e.target.files[0]);const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('dragover')});drop.addEventListener('dragleave',()=>drop.classList.remove('dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('dragover');openFile(e.dataTransfer.files[0])});drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
 function download(bytes,type,extension){const blob=bytes instanceof Blob?bytes:new Blob([bytes],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename.replace(/[^a-z0-9 _-]/gi,'_')+(extension==='pptx'?'':' - '+graph().title.replace(/[^a-z0-9 _-]/gi,'_'))+'.'+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function exportPptx(all=true){try{const bytes=FlowPptx.build(all?graphs:[graph()],{mono:mono(),project:filename});download(bytes,'application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx');$('modal').close();toast('PowerPoint downloaded. Open it in Google Slides.')}catch(err){toast('Export failed: '+err.message)}}
@@ -82,12 +132,20 @@ function svgString(){const g=graph();return '<svg xmlns="'+S+'" width="'+Math.ce
 function exportSvg(){download(svgString(),'image/svg+xml','svg');toast('SVG downloaded.')}
 function exportPng(){try{const g=graph(),scale=Math.min(2,Math.sqrt(18e6/(g.width*g.height)),8000/Math.max(g.width,g.height));const canvas=document.createElement('canvas');canvas.width=Math.ceil(g.width*scale);canvas.height=Math.ceil(g.height*scale);const image=new Image(),url=URL.createObjectURL(new Blob([svgString()],{type:'image/svg+xml'}));image.onload=()=>{try{const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);canvas.toBlob(b=>{if(b){download(b,'image/png','png');toast('PNG downloaded.')}else toast('PNG export failed.')},'image/png')}finally{URL.revokeObjectURL(url)}};image.onerror=()=>{URL.revokeObjectURL(url);toast('PNG export failed.')};image.src=url}catch(e){toast('PNG export failed: '+e.message)}}
 $('exportSvg').onclick=exportSvg;$('exportPng').onclick=exportPng;$('pptxAll').onclick=()=>exportPptx(true);
-function modal(title,html){$('modalTitle').textContent=title;$('modalContent').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
+function modal(title,html){$('modal').classList.remove('python-editor');$('modalTitle').textContent=title;$('modalContent').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
 $('closeModal').onclick=()=>$('modal').close();
-$('exportTop').onclick=()=>{modal('Export flowchart','<div class="export-option"><div><strong>Editable PowerPoint</strong><span>All events on one slide · native shapes and connectors</span></div><button id="all" class="primary">.pptx</button></div><div class="export-option"><div><strong>Vector image · complete flowchart</strong><span>Scalable diagram</span></div><button id="msvg" class="tool">.svg</button></div><div class="export-option"><div><strong>Image · complete flowchart</strong><span>For documents and submissions</span></div><button id="mpng" class="tool">.png</button></div>');$('all').onclick=()=>exportPptx(true);$('msvg').onclick=exportSvg;$('mpng').onclick=exportPng};
+$('exportTop').onclick=()=>{modal('Export flowchart','<div class="export-option"><div><strong>Editable PowerPoint</strong><span>Complete program on one slide · native shapes and connectors</span></div><button id="all" class="primary">.pptx</button></div><div class="export-option"><div><strong>Vector image · complete flowchart</strong><span>Scalable diagram</span></div><button id="msvg" class="tool">.svg</button></div><div class="export-option"><div><strong>Image · complete flowchart</strong><span>For documents and submissions</span></div><button id="mpng" class="tool">.png</button></div>');$('all').onclick=()=>exportPptx(true);$('msvg').onclick=exportSvg;$('mpng').onclick=exportPng};
 $('exportGuide').onclick=()=>modal('Open in Google Slides','<ol><li>Download the editable <strong>.pptx</strong> file.</li><li>Upload it to Google Drive.</li><li>Right-click the file and choose <strong>Open with → Google Slides</strong>.</li><li>To try Google Drawings, select the diagram objects in Slides, copy them, and paste into a new Drawing.</li></ol><p>Shapes and labels are native PowerPoint objects rather than a flattened image. Google’s import and copy/paste behavior can vary; check connector attachments and formatting before relying on a submitted diagram.</p><button class="primary" id="guideDownload">Download full flowchart</button>')||null;
 $('modalContent').addEventListener('click',e=>{if(e.target.id==='guideDownload')exportPptx(true)});
-$('help').onclick=()=>modal('How to use Block to Flow','<ol><li>Choose a .v5blocks project saved in VEXcode V5.</li><li>All event scripts appear on the same flowchart. Event listener connections are dashed and do not indicate sequential execution. Select an event in the left panel to locate it.</li><li>Click a shape to edit its text, or drag it to rearrange the chart. Use Fit diagram or the zoom controls to navigate.</li><li>Download a PPTX to edit in Google Slides, or export the complete chart as SVG or PNG.</li></ol><p>Review conversion notes when a block is unrecognized. Classroom view omits display formatting steps and groups adjacent spin and wait instructions; use Detailed blocks to retain all commands. Changing diagram options regenerates the chart, discarding manual changes. The generated chart is a learning aid, not a substitute for checking the actual code.</p>');
-$('about').onclick=()=>modal('About Block to Flow','<p>A browser-local educational flowchart converter for VEXcode V5 Blocks.</p><p>Created for Mike Amante’s technology education workflow. This first version uses deterministic parsing, not generative AI. It supports tested motor, wait, screen, repeat, and event blocks, plus initial generic control-flow handling.</p><p>Unsupported blocks are explicitly flagged. Custom and complex block variants need additional real-project testing. Not affiliated with VEX Robotics or Google.</p>');
+$('pastePython').onclick=()=>{
+ modal('Paste Python code','<p class="side-copy">The source is analyzed in your browser, not executed or uploaded. Use a plain Python program, including Python copied from VEXcode.</p><label class="python-field-label" for="pythonName">Project name</label><input class="python-file-name" id="pythonName" value="Python program" maxlength="100"><label class="python-field-label" for="pythonSource">Python source</label><textarea id="pythonSource" class="python-input" spellcheck="false" wrap="off" placeholder="Paste your Python code here"></textarea><div class="python-actions"><button id="pythonConvert" class="primary">Generate flowchart</button><span class="side-copy">Code stays on this device.</span></div><p id="pythonError" class="python-error" role="alert" hidden></p>');
+ $('modal').classList.add('python-editor');
+ if(isPython()){$('pythonSource').value=project.source||'';$('pythonName').value=filename}
+ $('pythonSource').focus();
+ $('pythonSource').addEventListener('keydown',e=>{if(e.key==='Tab'&&e.altKey){e.preventDefault();const t=e.target,a=t.selectionStart,b=t.selectionEnd;t.setRangeText('    ',a,b,'end')}});
+ $('pythonConvert').onclick=()=>{try{const obj=PY.read($('pythonSource').value);load(obj,$('pythonName').value.trim()||'Python program','Pasted source');$('sample').value='';$('modal').close();clearInputError();toast('Python flowchart generated.')}catch(err){$('pythonError').textContent=err.message;$('pythonError').hidden=false;}};
+};
+$('help').onclick=()=>modal('How to use Code to Flow','<ol><li>Upload a VEXcode V5 Blocks (.v5blocks) or Python (.py) file, or paste Python code directly. Choose a sample to explore either language.</li><li>All program sections appear on one flowchart. For Blocks, dashed event connections represent listeners; for Python, named function bodies share the canvas; dashed CALL links mark name references, while dashed gray paths indicate statically unreachable code.</li><li>Click a shape to edit its text, or drag it to rearrange the chart. Use Fit diagram or the zoom controls to navigate.</li><li>Download a PPTX to edit in Google Slides, or export SVG or PNG.</li></ol><p>Python supports introductory sequences, decisions, loops, break/continue, top-level functions and return. It is a static source outline, not a Python interpreter or full syntax validator. Unsupported control constructs are rejected explicitly. Run and test your actual program separately. Changing diagram options regenerates the chart, discarding manual changes.</p>');
+$('about').onclick=()=>modal('About Code to Flow','<p>A browser-local educational flowchart converter for VEXcode V5 Blocks and Python.</p><p>Created for Mike Amante’s technology education workflow. Deterministic analysis, not generative AI or Python execution. The Python classroom subset preserves source expressions, displays function sections, and flags known unreachable paths. Higher-level runtime behavior, external module bodies and unsupported constructs require review.</p><p>Not affiliated with VEX Robotics, Project Lead The Way, or Google.</p>');
 window.addEventListener('resize',()=>{if(graph())render()});
 sample('events');

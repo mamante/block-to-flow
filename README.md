@@ -1,174 +1,167 @@
-# Block to Flow
+# Code to Flow
 
-**PLTW Gateway · Automation and Robotics — Interactive Classroom Resource**
+**Automation and Robotics · Computer Science Principles — Interactive Classroom Resource**
 
 **Live Website:** https://mamante.github.io/block-to-flow/
 
+Code to Flow (formerly Block to Flow) is an educational browser-based converter for VEXcode V5 Blocks and Python. The existing repository and GitHub Pages address are retained so existing classroom links continue working.
+
 ## About This Project
 
-*Block to Flow* is an interactive learning resource developed to support classroom robotics instruction. It converts VEXcode V5 Blocks projects into a unified, editable flowchart to help students connect robot programming with algorithm design, decision-making, and program documentation.
+Code to Flow helps students connect a saved program with the sequence, decisions, iteration, and function calls that describe its behavior. It produces one editable flowchart so students can examine, refine, and document the logic of a program.
 
-Rather than displaying a separate diagram for each event, the tool organizes the entire program into a single flowchart. Students can review the sequence of instructions, follow conditional branches and repeat loops, and examine how independent event scripts relate to the rest of the program.
-
-**The central idea: students should be able to explain how their program works, not simply demonstrate that their robot works.**
+**The goal is to explain how a program works, not simply demonstrate that it works.** The converter supports visualization of existing programs; original planning, programming, testing, and explanation remain essential learning activities.
 
 ## What's Included
 
-### Project Import and Flowchart Generation
+### Choose an input
 
-Upload a native VEXcode V5 Blocks project (`.v5blocks`) from your device, or explore one of four built-in examples:
+| Input | How to use it |
+| --- | --- |
+| VEXcode V5 Blocks | Upload a native `.v5blocks` project saved in VEXcode V5. |
+| Python file | Upload a plain-text `.py` program. |
+| Pasted Python | Select **Paste Python code**, enter or paste source code, and generate the flowchart. |
+| Built-in examples | Explore original robotics and Python examples without uploading a file. |
 
-- Run a motor
-- Motor repeat loop
-- Sensor decision
-- Robot shuffle example with multiple events
+Plain Python copied from VEXcode is supported through the Python input. Native VEXcode Python project containers, VEXcode VR Blocks files, C++, and other languages are not supported in this release.
 
-The converter reads the structure of the saved Blocks project directly in the browser. It represents the program using familiar flowchart conventions:
+### Flowchart notation
 
 | Symbol | Purpose |
 | --- | --- |
-| Oval | Program or event start and end |
-| Rectangle | Process, action, or instruction |
-| Diamond | Conditional decision, sensor event, or loop check |
-| Directional arrow | Sequence of instructions and conditional paths |
-| Red loop path | Repetition and return to an earlier instruction |
-| Dashed listener connection | Independent event registration, not sequential execution |
+| Oval | Start, end, function entry, or return |
+| Rectangle | Process, assignment, or action |
+| Diamond | Decision, sensor condition, or loop check |
+| Parallelogram | Recognized Python input/output or supported VEX output |
+| Predefined process | Named local function/subprocess or My Block |
+| Red return arrow | Repetition and return to a loop condition |
+| Dashed listener connection | VEX independent event registration, not sequential execution |
+| Dashed CALL reference | A source-level reference to a named Python function, not an execution path |
+| Dashed gray path or shape | Python code identified as unreachable by conservative literal/control-flow analysis |
 
-### Flowchart Workspace
+The diagram defaults to a monochrome classroom appearance with red loop-back paths. Color styling is optional.
 
-The default classroom view organizes straightforward sequences and literal repeat loops into a compact, readable diagram. It combines adjacent motor spin and wait instructions where appropriate and omits screen formatting commands while retaining displayed messages.
+### Diagram workspace
 
-Students and teachers can:
+- View the complete program on one flowchart.
+- Locate an event or function section in the sidebar.
+- Click a shape to see its source and conversion notes, then edit its text.
+- Drag shapes to rearrange the layout, zoom, fit, or expand the canvas.
+- Choose Classroom or Detailed view. Changing the diagram options regenerates the chart and discards manual changes; export before leaving the page.
 
-- Select **Detailed blocks** to retain individual instructions.
-- Choose monochrome or color styling and toggle screen commands.
-- Locate individual event scripts within the complete diagram.
-- Select a shape to edit its text and review its source block.
-- Drag shapes to adjust their positions, fit the diagram, zoom, or expand the canvas.
-- Reset the layout to restore the generated diagram.
+## Python Support — Initial Classroom Scope
 
-The diagram uses conventional flowchart notation to emphasize program logic rather than visually reproducing the original Blocks.
+The Python engine analyzes source structure without executing it. It preserves actual Python statements and expressions in the flowchart.
 
-### Editable Diagram Export
+| Concept | Representation |
+| --- | --- |
+| Assignment, calculations, imports, and ordinary calls | Process rectangles containing the original statements |
+| `input()` and `print()` | Recognized input/output shapes |
+| `if`, `elif`, `else` | TRUE/FALSE branches; nested decisions are retained |
+| `while` | Condition diamond and loop-return path |
+| `for` | Iteration diamond; Detailed view includes a clearly labeled implicit next-item assignment, not an invented Python increment |
+| `break` and `continue` | Paths to the enclosing loop exit or next condition/item check |
+| Loop `else` | Normal exhaustion/false path enters the else body; break bypasses it |
+| Top-level functions, parameters, and `return` | Named function body sections on the same canvas; recognizable local calls use predefined-process shapes where appropriate |
+| Lists, dictionaries, strings, and ordinary expressions | Source text is retained without evaluating the expression |
+
+Classroom view groups adjacent literal assignments and consecutive function definitions to improve readability. Detailed view preserves individual source statements. Functions are defined in the main program and their bodies are shown in named sections; the body is not executed merely because its definition appears in the program. Where a few direct name references can be routed without obscuring shapes, dashed CALL links connect them to the corresponding function section. They do not imply a known runtime call sequence.
+
+### Zero iterations, infinite loops, and unreachable paths
+
+The initial analyzer recognizes a limited set of simple literal assignments and conditions, such as assigning an integer immediately before testing it. A known false initial condition displays its loop body with dashed gray paths. A literal always-true while condition does not have a normal FALSE exit; a reachable break can still exit the loop. Code following a structurally non-terminating path or return is marked as unreachable where the static analysis can establish that result. Simple potentially unchanged loop counters may produce a review note instead of claiming a loop is definitely infinite.
+
+This is **not a general-purpose Python interpreter, syntax validator, or proof of termination**. Unknown conditions keep possible paths. Runtime exceptions, overloaded operators, dynamic names, arbitrary expression behavior, data mutation, comprehension internals, module initialization, asynchronous execution, and callback scheduling are not modeled. Some conditions may require manual review.
+
+The source-structure parser supports ordinary space-indented classroom programs, multiline bracketed statements, basic strings and comments. Advanced compound constructs (including classes, try/except, with, match, async, decorators, generators and nested/conditional function definitions) are rejected with a line-specific explanation rather than silently guessing control flow. One-line compound suites, semicolon-separated statements, and tab indentation are not supported in this initial version. External module functions are shown as calls but their separate source files are not automatically loaded or expanded.
+
+## VEXcode V5 Blocks Support
+
+The Blocks converter organizes executable event stacks into one diagram. The Classroom view groups adjacent spin and wait commands where appropriate and omits display-formatting commands while retaining displayed messages. Detailed view preserves individual instructions. Independent events have their own trigger diamonds and dashed listener connections; these listeners may run concurrently.
+
+Motor commands, waits, screen operations, comments, fixed repeats, and events have been tested against development projects. Conditionals, forever loops, repeat-until loops, and custom blocks have initial support and require further native-project testing. Unsupported blocks are flagged and detached stacks are ignored with a conversion note. The chart describes program structure, not robot simulation or an execution schedule.
+
+## Editable Diagram Export
 
 | Format | Purpose |
 | --- | --- |
-| PowerPoint (`.pptx`) | A single editable slide containing the complete flowchart, with native shapes, text, arrows, and connectors. It can be opened in PowerPoint or imported into Google Slides. |
-| SVG (`.svg`) | A scalable vector image for instructional documents and presentations. |
-| PNG (`.png`) | A raster image for classroom submissions and other documents. |
+| PowerPoint (`.pptx`) | A single editable slide containing the whole flowchart, with native shapes, text, line segments, and connectors. |
+| SVG (`.svg`) | A scalable vector image. |
+| PNG (`.png`) | A raster image suitable for documents and classroom submissions. |
 
-Only the PowerPoint export is designed to preserve individually editable diagram objects in slide-editing software. The SVG and PNG exports are images.
+### Google Slides and Google Drawings
+
+1. Select **Export flowchart** and download the editable PowerPoint file.
+2. Upload it to Google Drive and open it with Google Slides.
+3. Review the imported formatting, connector attachments, and text sizes. Edit individual shapes and labels as needed.
+4. To use Google Drawings, try copying the diagram objects from Slides into a new Drawing. This separate copy/paste workflow still requires classroom verification.
+
+Google Slides import was verified with the original Blocks export; the expanded Python workflow and transfer to Google Drawings require additional live classroom verification. Very large diagrams are sized to fit on one slide and may need resizing or zooming for comfortable reading.
 
 ## Learning Workflow
 
 **Plan → Program → Visualize → Verify & refine → Document**
 
-| Learning stage | Purpose |
+| Stage | Purpose |
 | --- | --- |
-| **Plan** | Describe the intended robot behavior using pseudocode or an original flowchart before programming. |
-| **Program** | Construct and test the actual Blocks project in VEXcode V5. |
-| **Visualize** | Import the saved project and examine its sequence, decisions, loops, and event scripts. |
-| **Verify & refine** | Compare the generated diagram against the actual program, review conversion notes, correct labels or arrangement, and retest the robot as needed. |
-| **Document** | Export the verified flowchart and use it to communicate or reflect on the program's behavior. |
-
-Block to Flow is intended to support students' understanding and documentation of existing programs, not replace original algorithm planning, testing, or the ability to explain their own code.
+| Plan | Develop pseudocode or an original flowchart before writing the program. |
+| Program | Construct and test the actual Blocks or Python project. |
+| Visualize | Import or paste the program and examine its structure. |
+| Verify & refine | Compare the diagram with the original source and review conversion notes. |
+| Document | Export and edit the flowchart to explain program behavior. |
 
 ## Classroom Connections
 
-| Concept | Application in the tool |
-| --- | --- |
-| Algorithm design | Translate an ordered set of robot instructions into a visual representation. |
-| Sequencing | Follow the order of motor commands, waits, and other processes. |
-| Selection | Interpret decision diamonds, sensor conditions, and conditional paths. |
-| Iteration | Explain repeat counts, loop conditions, and return paths. |
-| Event-driven programming | Distinguish independent event listeners from the main program sequence. |
-| Testing and debugging | Compare the program's instructions with its flowchart to identify and explain unexpected behavior. |
-| Technical communication | Create a clear, editable diagram that explains how a robot program works. |
-
-## Using Block to Flow
-
-1. Open [Block to Flow](https://mamante.github.io/block-to-flow/).
-2. Save or download a Blocks project from [VEXcode V5](https://codev5.vex.com/) as a `.v5blocks` file.
-3. Upload the project or select a built-in example.
-4. Review the complete-program flowchart and any conversion notes. Use **Detailed blocks** if needed.
-5. Adjust the shape labels and positions to improve clarity without changing the intended program logic.
-6. Select **Export flowchart** to download an editable PowerPoint file, or use SVG or PNG for an image.
-
-Changing diagram options regenerates the chart and discards manual changes. Export the diagram before changing settings or leaving the page.
-
-### Working with Google Slides and Google Drawings
-
-1. Download the editable PowerPoint (`.pptx`) file.
-2. Upload it to Google Drive.
-3. Open the file with Google Slides.
-4. Review the diagram and edit individual shapes, labels, and connectors as needed.
-5. To use Google Drawings, try selecting the diagram objects in Slides, copying them, and pasting them into a new Google Drawing.
-
-Google Slides import was verified with the original native export. Copying editable objects from Slides into Google Drawings still requires classroom verification. Google may handle connector attachments, formatting, and slide dimensions differently from PowerPoint, so inspect the resulting diagram before using or submitting it.
-
-## Current Capabilities and Limitations
-
-- The converter is designed for VEXcode **V5 Blocks** projects, not VEXcode VR, Python, or C++ projects.
-- Motor commands, screen operations, waits, comments, fixed repeats, and event scripts have been checked against four development test files (three distinct projects).
-- Conditional branches, forever loops, repeat-until loops, and custom blocks have initial support and require additional real-project testing. Unsupported statements are flagged, and detached stacks are ignored with a conversion warning.
-- Independent events can execute concurrently. The chart represents program structure, not a simulation or execution schedule. A dashed listener connection does not mean that one event script runs after another.
-- Project files are limited to 8 MB and 2,500 blocks in this initial implementation.
-- The entire program is exported onto one custom-sized slide. Large programs may require additional layout adjustments for comfortable reading.
-- VEXcode controls its own project format. Future changes may require compatibility updates. Always review the generated diagram against the original Blocks program.
-
-All conversion and export generation occurs locally in the browser without a student account, external API, AI service, or server-side processing. Uploading a downloaded presentation to Google Drive is a separate, optional step.
+- Algorithm design, sequencing and decomposition
+- Selection and conditional reasoning
+- Iteration, count-controlled and condition-controlled loops
+- Zero-iteration loops, termination, and possible non-termination
+- Functions, parameters, return values and modularity
+- Robotics event handling and Python callback registration
+- Testing, debugging, and technical communication
 
 ## Resource Files
 
-The repository contains the static HTML, CSS, and JavaScript used to deliver the interactive website.
-
 | File | Purpose |
 | --- | --- |
-| `index.html` | Project import, flowchart workspace, controls, and inspector |
-| `style.css` | Shared green-themed interface and diagram styling |
-| `engine.js` | VEXcode project parsing, block interpretation, complete-program flowchart generation, and layout |
-| `app.js` | File selection, diagram rendering, editing, navigation, and image export |
-| `pptx.js` / `pptx-base.js` | Browser-based native PowerPoint presentation generation |
-| `tests/engine.test.cjs` | Automated engine and presentation export checks |
+| `index.html` / `style.css` | Project input, workspace, inspector and slate/green branding |
+| `engine.js` | VEXcode V5 Blocks parser and flowchart engine; shared layout and rendering helpers |
+| `python-engine.js` | Browser-local bounded Python source analysis and diagram layout |
+| `app.js` | File/paste input, examples, diagram editing, preview and image export |
+| `pptx.js` / `pptx-base.js` | Native editable PowerPoint generation |
+| `tests/engine.test.cjs` | Blocks layout and export regression tests |
+| `tests/python-engine.test.cjs` | Original Python control-flow, layout, and editable-export checks |
+| `tests/ui-smoke.test.cjs` | Dependency-free interaction smoke tests for the two input modes |
 
-The Block to Flow icon is maintained in the shared [Web Assets repository](https://github.com/mamante/web-assets/tree/main/block-to-flow). The header icon and favicons use these shared static assets; the conversion and export engine does not depend on them.
+The icon is hosted in the shared [Web Assets repository](https://github.com/mamante/web-assets/tree/main/block-to-flow). The converter itself does not depend on the icon loading.
 
-The built-in samples are synthetic examples. Uploaded project files are not included in the repository. Protected instructional documents, classroom assignment submissions, and student records should remain outside the public repository.
+## Privacy and Technical Architecture
 
-## Technical Architecture
+The website is static and hosted on GitHub Pages. Both analysis engines and all export generation run in the user's browser. No account, server processing, AI service, build step, or external code execution is required. The converter never runs uploaded Python source.
 
-Block to Flow reads the JSON project container and embedded Blockly XML used by VEXcode V5 Blocks. A deterministic parser converts supported executable blocks and event stacks into an internal program model, which generates the nodes and connections used in the diagram.
+Python source is limited to 300,000 characters and 1,200 logical statements, with additional diagram and nesting limits. VEXcode Blocks projects are limited to 8 MB and 2,500 blocks. Large programs are better explored a module at a time when readability matters.
 
-The default layout folds simple sequences and positive, literal repeat loops into compact columns. More complex control flow uses a structured fallback, while the detailed option represents individual instructions within the same overall chart.
-
-The native export serializes the complete diagram into an Office Open XML PowerPoint presentation with editable shape geometries, text, line segments, and branch labels. Connectors use connection references where they meet native shapes.
-
-The website is designed for static hosting on GitHub Pages. No build process, package installation, backend, or external runtime dependency is required.
+Built-in examples and public regression tests are original synthetic programs. Private instructional solutions, student work, and uploaded files are not bundled with the public tool.
 
 ## Local Development and Testing
 
-From the repository root, start a local static server:
+From the repository root:
 
 ```bash
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://localhost:8000/ in a browser. Stop the server with Control+C when finished.
+Open http://localhost:8000/ and stop the server with Control+C when finished.
 
-With Node.js installed, run:
+With Node.js installed:
 
 ```bash
 node tests/engine.test.cjs
+node tests/python-engine.test.cjs
+node tests/ui-smoke.test.cjs
 ```
 
-Before publishing changes, verify:
-
-- Example projects and native `.v5blocks` uploads generate a complete flowchart.
-- Decision branches, repeat paths, and independent event connections accurately represent the program.
-- Classroom and detailed views, screen options, shape editing, and layout controls work as expected.
-- SVG, PNG, and PowerPoint exports contain the complete diagram.
-- The exported PowerPoint file opens correctly in Google Slides, and its shapes and connectors remain editable.
-- Unsupported blocks and conversion limitations are communicated clearly.
+Before publication, check both upload formats, Python paste/error handling, diagram options, editing, exported files, and browser appearance at desktop and Chromebook sizes. The smoke tests use a minimal test DOM and do not replace live browser or Google Slides acceptance testing.
 
 ## About the Developer
 
@@ -180,7 +173,7 @@ Created for **Mike Amante** to support robotics instruction, computational think
 
 ## Explore the Resources
 
-- **[Visit Block to Flow](https://mamante.github.io/block-to-flow/)**
+- **[Visit Code to Flow](https://mamante.github.io/block-to-flow/)**
 - [Open VEXcode V5](https://codev5.vex.com/)
 - [VEXcode VR Drawing Lab](https://mamante.github.io/vexcode-vr-drawing-lab/)
 - [VEXcode VR Castle Crasher Lab](https://mamante.github.io/vexcode-vr-castle-crasher-lab/)
