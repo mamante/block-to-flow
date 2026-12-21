@@ -5,7 +5,7 @@ const repo=path.join(__dirname,'..'),html=fs.readFileSync(path.join(repo,'index.
 const staticIds=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
 const ids=new Map();
 class El{
- constructor(id){this.id=id;this.hidden=false;this.checked=['mono','screen','redLoops'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};this.classList={add(){},remove(){},toggle(){return true}};this.open=false}
+ constructor(id){this.id=id;this.hidden=false;this.checked=['mono','screen','redLoops','showGrid'].includes(id);this.style={};this.value='';this.clientWidth=900;this.clientHeight=700;this.scrollLeft=0;this.scrollTop=0;this.attrs={};const classes=new Set();this.classList={add(k){classes.add(k)},remove(k){classes.delete(k)},contains(k){return classes.has(k)},toggle(k,force){const on=force===undefined?!classes.has(k):!!force;if(on)classes.add(k);else classes.delete(k);return on}};this.open=false}
  setAttribute(k,v){this.attrs[k]=v} addEventListener(){} replaceChildren(...v){this.children=v}
  set innerHTML(x){this._html=x;for(const m of x.matchAll(/\bid="([^"]+)"/g))if(!ids.has(m[1]))ids.set(m[1],new El(m[1]))}
  get innerHTML(){return this._html||''}
@@ -66,6 +66,24 @@ const oldRead=E.read;E.read=text=>{const d=JSON.parse(text);return E.parseWorksp
 const ctx=vm.createContext({document:doc,window:{addEventListener(){}},FlowEngine:E,PythonFlow:PY,BlockPlatforms:mockB,DiagramQuality:Q,FlowPptx:{},setTimeout:()=>1,clearTimeout(){},requestAnimationFrame:fn=>fn(),confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(repo,'app.js'),'utf8'),ctx);
 assert.equal(ids.get('languageTag').textContent,'V5 BLOCKS');
+// The grid is an independent presentation option, not part of graph geometry or exports.
+const grid=ids.get('showGrid'),surface=ids.get('drawing');
+assert(grid.checked&&surface.classList.contains('show-grid'));
+const initialGraph=vm.runInContext('JSON.stringify(graph())',ctx);
+const initialSvg=vm.runInContext('svgString()',ctx);
+const initialPpt=slideXml(vm.runInContext('graph()',ctx));
+const initialMarkup=ids.get('chart').innerHTML;
+grid.checked=false;grid.onchange();
+assert(!surface.classList.contains('show-grid'));
+assert.equal(vm.runInContext('JSON.stringify(graph())',ctx),initialGraph);
+assert.equal(ids.get('chart').innerHTML,initialMarkup);
+assert.equal(vm.runInContext('svgString()',ctx),initialSvg);
+assert.equal(slideXml(vm.runInContext('graph()',ctx)),initialPpt);
+assert(initialSvg.includes('<rect width="100%" height="100%" fill="#fff"/>'));
+assert(!initialSvg.includes('show-grid'));
+grid.checked=true;grid.onchange();
+assert(surface.classList.contains('show-grid'));
+assert.equal(vm.runInContext('svgString()',ctx),initialSvg);
 ids.get('pastePython').onclick();
 assert(ids.get('modal').open);
 ids.get('pythonSource').value='i = 2\nwhile i > 0:\n    print(i)\n    i -= 1';

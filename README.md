@@ -32,7 +32,7 @@ Plain Python copied from VEXcode can also be pasted into the Python input. Uploa
 - **Classroom and Technical views:** Choose a simplified educational representation or a more detailed view with individual supported commands and conceptual iteration steps.
 - **Loop highlighting:** Red return arrows have the same thin line weight as ordinary connectors. Loop decision diamonds use a pale red fill and red outline. Turn **Highlight loops in red** off to return to the regular symbol palette, or independently enable **Label loop-back arrows**.
 - **Branch labels:** TRUE/FALSE or Yes/No labels identify decision outcomes; known unreachable paths use dashed gray styling.
-- **Editable workspace:** Drag shapes, edit their labels, inspect source and conversion notes, zoom, fit the diagram, and expand the canvas.
+- **Editable workspace:** Drag shapes, edit their labels, inspect source and conversion notes, zoom, fit the diagram, and expand the canvas. Toggle **Show grid** to switch between a light slate square grid and plain white; the grid is an editing aid and is never exported.
 - **Layout review:** Check for overlaps, obstructed connectors, label collisions, text fit, and other geometry issues. Improve connectors without discarding manual shape positions or edits.
 
 MIT App Inventor projects appear as one connected application tree with screen initialization, event handlers, and procedure branches. Dashed scope and reference links identify relationships, not a sequential runtime schedule.
