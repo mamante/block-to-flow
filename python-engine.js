@@ -161,21 +161,34 @@ function truth(expr,constants=new Map(),literalOnly=false){expr=expr.trim();if(e
  const x=get(m[1]),y=get(m[3]);if(x===UNKNOWN||y===UNKNOWN||typeof x!==typeof y||x===null||y===null)return UNKNOWN;
  switch(m[2]){case '<':return x<y;case '>':return x>y;case '<=':return x<=y;case '>=':return x>=y;case '==':return x===y;case '!=':return x!==y}return UNKNOWN;
 }
-const W=300,DW=320,GAP=44,XG=72;
+// Shared structured layout: smaller gutters rather than smaller text.
+const W=270,DW=290,GAP=30,XG=48,LOOP_GUTTER=48,RETURN_STEP=12;
 function build(project,options={}){
  if(!project||!['python','vr','aia','v5'].includes(project.language))throw Error('Expected an analyzed program.');
  const py=project.language==='python';
  let ids=0;const nodes=[],edges=[],groups=[],warnings=[],names=new Set((project.functions||[]).map(f=>f.name));
+ // Each subtree reserves only the lanes it actually needs. Break/continue
+ // paths in a nested loop's body belong to that inner loop; its else suite
+ // can belong to the enclosing loop.
+ const exitCounts=seq=>{let breaks=0,continues=0;for(const b of seq){
+  if(b.kind==='break')breaks++;
+  if(b.kind==='continue')continues++;
+  for(const branch of b.kind==='if'?[b.yes,b.no]:['while','for'].includes(b.kind)?[b.otherwise]:[]){
+   const c=exitCounts(branch);breaks+=c.breaks;continues+=c.continues;
+  }
+ }return {breaks,continues}};
  const measure=seq=>{let l=W/2,r=W/2;for(const b of seq){
-  if(b.kind==='if'){const L=measure(b.no),R=measure(b.yes),lc=DW/2+XG+L.r,rc=DW/2+XG+R.l;l=Math.max(l,lc+L.l);r=Math.max(r,rc+R.r)}
-  if(b.kind==='while'||b.kind==='for'){const B=measure(b.body),O=measure(b.otherwise),rc=DW/2+XG+B.l;l=Math.max(l,O.l);r=Math.max(r,rc+B.r+95,O.r)}
+  if(b.kind==='if'){const L=measure(b.no),R=measure(b.yes),lc=DW/2+XG+L.r,rc=DW/2+XG+R.l;l=Math.max(l,b.no.length?lc+L.l:DW/2);r=Math.max(r,rc+R.r)}
+  if(b.kind==='while'||b.kind==='for'){const B=measure(b.body),O=measure(b.otherwise),rc=DW/2+XG+B.l,c=exitCounts(b.body);
+   const right=rc+B.r+LOOP_GUTTER+RETURN_STEP*c.continues+(c.breaks?RETURN_STEP+36+10*c.breaks:0);
+   l=Math.max(l,DW/2,O.l);r=Math.max(r,right,O.r)}
  }return {l,r}};
  const P=(x,y)=>({x,y}),port=(n,side='bottom')=>({node:n.id,side});
  const locate=q=>q.node?E.resolve({nodes},q):q;
  const ep=(ref,opt={})=>({ref,via:[],label:'',style:'',dead:false,...opt});
  const shape=(kind,label,cx,y,src={},dead=false,extra={})=>{
   const wrapAt=kind==='decision'?28:40,w=kind==='decision'?DW:kind==='terminal'?W-36:W;
-  const {h}=E.shapeMetrics(kind,label,w,kind==='decision'?116:kind==='terminal'?72:64,15);
+  const {h}=E.shapeMetrics(kind,label,w,kind==='decision'?92:kind==='terminal'?62:54,15);
   if(h>1000)fail(src.line,'Statement too long to draw legibly.');
   const n={id:'py'+(++ids),kind,label,x:cx-w/2,y,w,h,fontSize:15,wrapAt,source:src.line?'Line '+src.line+': '+src.source:(src.source||''),notes:[...(src.notes||[]),...(dead?['Unreachable on the statically known path.']:[])],unreachable:dead,...extra};
   nodes.push(n);return n;
@@ -190,8 +203,8 @@ function build(project,options={}){
  function merge(out,at,sideX){if(!out)return;const p=locate(out.ref);wire(out,at,[P(sideX,p.y+GAP/2),P(sideX,at.y)])}
  function jump(out,decision,rail,bottom,dead=false){
   if(!out)return;
-  const q=locate(out.ref),d=locate(port(decision,'top'));
-  wire({...out,label:out.label||'',style:'loop',dead:dead||out.dead},port(decision,'top'),[P(q.x,bottom),P(rail,bottom),P(rail,d.y-22),P(d.x,d.y-22)]);
+  const q=locate(out.via.at(-1)||out.ref),d=locate(port(decision,'top'));
+  wire({...out,label:out.label||'',style:'loop',dead:dead||out.dead},port(decision,'top'),[P(q.x,bottom),P(rail,bottom),P(rail,d.y-GAP/2),P(d.x,d.y-GAP/2)]);
  }
  function simpleKind(b){
   if(b.shapeKind)return b.shapeKind;
@@ -219,17 +232,19 @@ function build(project,options={}){
    if(dead&&!initialDead&&!seenDead){warnings.push((b.line?'Line '+b.line:(b.source||'Program section'))+': following statements have no normal path from the preceding control flow.');seenDead=true}
    if(b.kind==='if'){
     const dec=shape('decision',b.label||b.condition+'?',cx,y,b,dead);enter(dec,current);const val=py?truth(b.condition,constants):UNKNOWN;
-    const y0=y+dec.h+GAP*1.5,L=measure(b.no),R=measure(b.yes),lx=cx-DW/2-XG-L.r,rx=cx+DW/2+XG+R.l;
+    const y0=y+dec.h+GAP,L=measure(b.no),R=measure(b.yes),lx=cx-DW/2-XG-L.r,rx=cx+DW/2+XG+R.l;
     const tdead=dead||val===false,fdead=dead||val===true;
     if(val!==UNKNOWN&&!dead)dec.notes.push('Condition is '+String(val).toUpperCase()+' for the immediately known literal values.');
     const T=run(b.yes,rx,y0,branch(dec,'right',rx,y0-GAP/2,'TRUE',tdead),ctx,tdead);
-    const F=run(b.no,lx,y0,branch(dec,'left',lx,y0-GAP/2,'FALSE',fdead),ctx,fdead);
-    const my=Math.max(T.y,F.y,y0)+GAP*1.25,j=P(cx,my);
+    // A missing else suite is an ordinary straight-through FALSE path, not
+    // an empty branch column that consumes the width of a process box.
+    const F=b.no.length?run(b.no,lx,y0,branch(dec,'left',lx,y0-GAP/2,'FALSE',fdead),ctx,fdead):{out:ep(port(dec,'bottom'),{label:'FALSE',dead:fdead}),y:y0};
+    const my=Math.max(T.y,F.y,y0),j=P(cx,my);
     const exits=[T.out,F.out].filter(Boolean);
-    if(T.out){const q=locate(T.out.ref);wire(T.out,j,[P(rx,Math.max(q.y+GAP/2,my)),P(cx,my)])}
-    if(F.out){const q=locate(F.out.ref);wire(F.out,j,[P(lx,Math.max(q.y+GAP/2,my)),P(cx,my)])}
+    if(T.out)wire(T.out,j,[P(rx,my),P(cx,my)]);
+    if(F.out)wire(F.out,j,b.no.length?[P(lx,my),P(cx,my)]:[]);
     const reachable=exits.some(e=>!e.dead);
-    current=reachable?ep(j):exits.length?ep(j,{dead:true}):null;dead=!reachable;y=my+GAP;constants.clear();continue;
+    current=reachable?ep(j):exits.length?ep(j,{dead:true}):null;dead=!reachable;y=my+(exits.length?GAP:0);constants.clear();continue;
    }
    if(b.kind==='while'||b.kind==='for'){
     let first=UNKNOWN,permanentTrue=false;
@@ -250,7 +265,7 @@ function build(project,options={}){
       if(!hasWrite(b.body)){dec.notes.push('Condition is initially true and no direct update to '+name+' was found in this loop. It may not terminate; calls and other effects are not modeled.');warnings.push('Line '+b.line+': loop condition may never change (review '+name+').')}
      }
     }
-    const B=measure(b.body),rx=cx+DW/2+XG+B.l,y0=y+dec.h+GAP*1.5,rail=rx+B.r+64;
+    const B=measure(b.body),rx=cx+DW/2+XG+B.l,y0=y+dec.h+GAP,rail=rx+B.r+LOOP_GUTTER;
     const inner={...ctx,loop:{breaks:[],continues:[]}};
     const bd=dead||first===false;
     let start=branch(dec,'right',rx,y0-GAP/2,'TRUE',bd);
@@ -260,29 +275,34 @@ function build(project,options={}){
      const assign=shape('preparation',b.implicitLabel||b.target+' ← next item\n(implicit)',rx,bodyY,b,bd,{conceptual:true});assign.notes.push('Conceptual iteration step, not an extra source statement.');enter(assign,start);start=ep(port(assign),{dead:bd});bodyY+=assign.h+GAP;
     }
     const R=run(b.body,rx,bodyY,start,inner,bd);
-    let lower=R.y+GAP;const backs=[R.out,...inner.loop.continues].filter(Boolean);
-    for(let i=0;i<backs.length;i++){jump(backs[i],dec,rail+i*12,lower+i*15,bd)}
-    lower+=backs.length*15+GAP;
-    // The false exit from while True is deliberately not fabricated. Loop-else
-    // runs only on normal exhaustion; break bypasses it.
-    let normal=null,normalY=lower+GAP;
+    // run() already leaves a full gutter after the last body node. Reuse
+    // that gutter for the first return rail instead of adding several gaps.
+    const backs=[R.out,...inner.loop.continues].filter(Boolean),lower=R.y;
+    for(let i=0;i<backs.length;i++){jump(backs[i],dec,rail+i*RETURN_STEP,lower+i*RETURN_STEP,bd)}
+    const bottom=lower+Math.max(0,backs.length-1)*RETURN_STEP;
+    // Exhaustion proceeds directly to the next instruction (or loop-else).
+    // Only create a merge junction when a separate break path needs it.
+    let normal=null,normalY=bottom+GAP;
     const falseDead=dead;
     if(!permanentTrue){
      const e=ep(port(dec,'bottom'),{label:'FALSE',dead:falseDead});
      if(b.otherwise.length){const alt=run(b.otherwise,cx,normalY,e,ctx,falseDead);normal=alt.out;normalY=alt.y;}
-     else {const j=P(cx,normalY);wire(e,j);normal=ep(j,{dead:falseDead});}
+     else normal=e;
     }else if(b.otherwise.length){
      const alt=run(b.otherwise,cx,normalY,null,ctx,true);normalY=alt.y;
     }
     const breaks=inner.loop.breaks,reachable=[normal,...breaks].filter(e=>e&&!e.dead);
-    const mergeY=Math.max(normalY,lower)+GAP*1.5,j=P(cx,mergeY);
-    if(normal)wire(normal,j);
-    for(let i=0;i<breaks.length;i++){
-     const bk=breaks[i],q=locate(bk.ref),bx=rail+60+i*10;
-     wire(bk,j,[P(q.x,q.y+GAP/3),P(bx,q.y+GAP/3),P(bx,mergeY)]);
-    }
     if(permanentTrue&&!reachable.length&&!dead)warnings.push((b.line?'Line '+b.line:b.source||'Loop')+': loop condition is always true; no reachable normal exit was found.');
-    current=reachable.length?ep(j):null;dead=!current;y=mergeY+GAP;constants.clear();continue;
+    if(breaks.length){
+     const mergeY=Math.max(normalY,bottom+GAP),j=P(cx,mergeY);
+     if(normal)wire(normal,j);
+     for(let i=0;i<breaks.length;i++){
+      const bk=breaks[i],q=locate(bk.ref),bx=rail+RETURN_STEP*backs.length+36+i*10;
+      wire(bk,j,[P(q.x,q.y+GAP/2),P(bx,q.y+GAP/2),P(bx,mergeY)]);
+     }
+     current=reachable.length?ep(j):ep(j,{dead:true});y=mergeY+GAP;
+    }else{current=normal;y=normalY;}
+    dead=!reachable.length;constants.clear();continue;
    }
    const label=b.label||(b.kind==='defgroup'?b.items.map(q=>'Define '+q.signature).join('\n'):b.kind==='group'?b.items.map(q=>q.source).join('\n'):b.kind==='def'?'Define '+b.signature:b.source);
    const src=['group','defgroup'].includes(b.kind)?{...b,source:b.items.map(q=>q.source).join('\n')}:b;
@@ -320,7 +340,7 @@ function build(project,options={}){
   const ns=nodes.slice(startIndex),es=edges.slice(edgeIndex);
   let maxX=Math.max(...ns.map(n=>n.x+n.w)),maxY=Math.max(...ns.map(n=>n.y+n.h)),minX=Math.min(...ns.map(n=>n.x));
   for(const e of es)for(const p of e.points){const q=locate(p);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);minX=Math.min(minX,q.x)}
-  return {start,end,ns,es,width:maxX-minX+80,height:maxY+60,shift:40-minX};
+  return {start,end,ns,es,width:maxX-minX+64,height:maxY+48,shift:32-minX};
  }
  // Make all sections on one diagram. Pack functions below or beside the main
  // program; named predefined-process shapes are references, not execution wires.
@@ -339,12 +359,12 @@ function build(project,options={}){
   maxX=Math.max(maxX,px+part.width);maxY=Math.max(maxY,py+part.height);
  }
  if(!aia){
-  const area=parts.reduce((sum,p)=>sum+(p.width+64)*(p.height+85),0);
+  const area=parts.reduce((sum,p)=>sum+(p.width+48)*(p.height+64),0);
   const target=Math.max(1200,Math.max(...parts.map(p=>p.width+80)),Math.sqrt(area*1.7));
   for(const part of parts){
-   if(x>28&&x+part.width>target){x=28;y+=rowH+85;rowH=0;}
+   if(x>28&&x+part.width>target){x=28;y+=rowH+64;rowH=0;}
    place(part,x,y);
-   x+=part.width+64;rowH=Math.max(rowH,part.height);maxX=Math.max(maxX,x);
+   x+=part.width+48;rowH=Math.max(rowH,part.height);
   }
  }else{
   // The connected application tree is a scope map, not a scheduler. Only the
@@ -472,7 +492,7 @@ function build(project,options={}){
    if(clearRoute(ps,n,t)){edges.push({points:[f,P(mid,a.y),P(mid,b.y),to],label:'CALL',arrow:false,style:'call'});links++}
   }
  }
- const width=Math.max(560,maxX),height=Math.max(580,maxY+30);
+ const width=Math.max(420,maxX),height=Math.max(360,maxY+24);
  if(nodes.length>2200||width>100000||height>100000)throw Error('The chart is too large to visualize. Try a smaller module or simplify the source.');
  if(nodes.length>140)warnings.push('Large program: the single editable slide may be difficult to read at normal presentation size. Zoom in or adjust shapes in the exported file.');
  return {title:project.title||'Complete Python program',nodes,edges,groups,...(aia?{root:appRoot.id,screenTrees}:{}),width,height,classroom:true,python:py,warnings:[...new Set(warnings)]};

@@ -35,6 +35,8 @@ Show one App start root, one screen-loading and initialization chain per screen,
 
 ## Layout acceptance principles
 
+Prefer compact spacing over reducing text size. Reserve a separate branch column only for a nonempty else suite, reuse the existing loop-body gutter for the return path, and add a merge junction after a loop only when break paths need to reconverge. Reserve extra lanes for nested branches and break/continue paths as needed. Both classroom and technical views share this spacing.
+
 1. Prefer reading down the page and then across; place related blocks close together.
 2. Keep entry and exit points identifiable. Do not fabricate a chronological ordering between independent events, screens or function bodies.
 3. Position the TRUE branch toward the right where possible; preserve explicit branch labels and actual source semantics even when routing must vary.

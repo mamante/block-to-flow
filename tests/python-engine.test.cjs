@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const E=require('../engine.js');global.FlowEngine=E;
-const PY=require('../python-engine.js');
+const PY=require('../python-engine.js'),Q=require('../diagram-quality.js');
 eval(fs.readFileSync(path.join(__dirname,'../pptx-base.js'),'utf8').replace('window.PPTX_BASE','global.PPTX_BASE'));
 const PPTX=require('../pptx.js');
 const make=(source,detail=false)=>PY.overview(PY.read(source),{detail});
@@ -19,6 +19,18 @@ assert(outgoing(count,check).some(e=>e.label==='TRUE'&&!e.unreachable));
 assert(outgoing(count,check).some(e=>e.label==='FALSE'&&!e.unreachable));
 assert(count.edges.some(e=>e.style==='loop'&&e.points.at(-1).node===check.id));
 assert(node(count,'print("Done")')&&!node(count,'print("Done")').unreachable);geometry(count);
+// Compact spacing is a layout regression target, not a font-size change.
+assert(count.width<=790&&count.height<=840,'countdown should not accumulate excess gutters');
+assert(count.nodes.every(n=>n.fontSize===15),'preserve text size');
+const bodyEnd=node(count,'i -= 1'),after=node(count,'print("Done")');
+assert(after.y-bodyEnd.y-bodyEnd.h<=90,'next instruction should sit immediately below the return rail');
+const ifOnly=make('if x > 0:\n    print(x)\nprint("Done")');
+const ifCheck=node(ifOnly,'x > 0?');
+assert(ifCheck);
+assert(outgoing(ifOnly,ifCheck).some(e=>e.label==='FALSE'&&e.points[0].side==='bottom'),'missing else uses straight-through FALSE path');
+assert(ifOnly.width<=760,'do not reserve an empty left branch');
+for(const g of [count,ifOnly]){g.loopLabels=true;Q.improve(g);assert.equal(g.quality.total,0);geometry(g);}
+
 const zero=make('line = 5\nwhile line < 5:\n    print("Never")\nline = 0\nwhile line < 5:\n    print("May keep running")');
 assert(node(zero,'print("Never")').unreachable);assert(zero.warnings.some(x=>x.includes('zero-iteration')));assert(zero.warnings.some(x=>x.includes('may never change')));
 assert(outgoing(zero,node(zero,'while line < 5?')).some(e=>e.label==='TRUE'&&e.unreachable));geometry(zero);
