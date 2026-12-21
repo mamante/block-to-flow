@@ -31,7 +31,7 @@ Plain Python copied from VEXcode is supported through the Python input. Native V
 
 | Symbol | Purpose |
 | --- | --- |
-| Oval | Start, end, function entry, or return |
+| Rounded rectangle (terminator) | Start, end, event or function entry, or return |
 | Rectangle | Process, assignment, or action |
 | Diamond | Decision, sensor condition, or loop check |
 | Parallelogram | Recognized Python input/output or supported VEX output |
@@ -52,7 +52,7 @@ The diagram defaults to a monochrome classroom appearance with red loop-back pat
 - Locate an event, screen, function, or procedure section in the sidebar.
 - Click a shape to see its source and conversion notes, then edit its text.
 - Drag shapes to rearrange the layout, zoom, fit, or expand the canvas.
-- Choose **Classroom** or **Technical** view. Technical includes individual commands, explicit conceptual iterator steps, and optional matching on-page connector pairs for long ordinary flowlines. It uses independent event entry ovals for V5. Both App Inventor views use a connected application tree with dashed scope links and distinct event entry ovals.
+- Choose **Classroom** or **Technical** view. Technical includes individual commands, explicit conceptual iterator steps, and optional matching on-page connector pairs for long ordinary flowlines. It uses independent event entry terminators for V5. Both App Inventor views use a connected application tree with dashed scope links and distinct event entry terminators.
 - Use **Check layout** to review overlaps, obstructed connectors, diagonal segments, label placement, decision exits, disconnected shapes, text fit, canvas bounds, and connector crossings. **Improve connectors** tries bounded orthogonal re-routing while retaining shape positions, labels, branch meanings, and endpoint attachments.
 - Changing structural diagram options regenerates the chart and discards manual changes. Changing color options or improving connectors does not reset edited shapes. Export before leaving the page.
 
@@ -109,7 +109,7 @@ The source-structure parser supports ordinary space-indented classroom programs,
 
 ## VEXcode V5 Blocks Support
 
-The Blocks converter organizes executable event stacks into one diagram. The Classroom view groups adjacent spin and wait commands where appropriate and omits display-formatting commands while retaining displayed messages. Technical view preserves individual instructions. In Classroom view, trigger diamonds and dashed paths are a conceptual listener representation matching classroom examples, not literal polling loops. Technical view depicts events as independent entry ovals, avoiding a fictitious wait loop or sequential event order.
+The Blocks converter organizes executable event stacks into one diagram. The Classroom view groups adjacent spin and wait commands where appropriate and omits display-formatting commands while retaining displayed messages. Technical view preserves individual instructions. In Classroom view, trigger diamonds and dashed paths are a conceptual listener representation matching classroom examples, not literal polling loops. Technical view depicts events as independent entry terminators, avoiding a fictitious wait loop or sequential event order.
 
 Motor commands, waits, screen operations, comments, fixed repeats, and events have been tested against development projects. Conditionals, forever loops, repeat-until loops, and custom blocks have initial support and require further native-project testing. Unsupported blocks are flagged and detached stacks are ignored with a conversion note. The chart describes program structure, not robot simulation or an execution schedule.
 
@@ -130,9 +130,9 @@ Upload a source project exported as an `.aia` archive. The converter extracts ea
 
 | Concept | Representation |
 | --- | --- |
-| App startup | One App start oval, with a solid path to Screen1 when present |
-| Global variables | Screen loading and initialization, followed by a Ready for events oval |
-| Component events | Dashed branches from Ready for events to entry ovals, such as Screen1 · When Button.Click |
+| App startup | One App start terminator, with a solid path to Screen1 when present |
+| Global variables | Screen loading and initialization, followed by a Ready for events terminator |
+| Component events | Dashed branches from Ready for events to entry terminators, such as Screen1 · When Button.Click |
 | Component methods and properties | Actions and expressions with component and member names |
 | Conditions, else-if, and else | Decision diamonds with TRUE/FALSE branches |
 | While, for each, and range loops | Loop checks and red return paths; Technical view includes implicit iteration steps |
@@ -140,7 +140,7 @@ Upload a source project exported as an `.aia` archive. The converter extracts ea
 | Local variables, lists, dictionaries, and text | Supported actions and readable expressions; unfamiliar blocks flagged |
 | Multiple screens | Connected screen subtrees; dashed When opened links to noninitial screens |
 
-**One connected application tree, not a sequential execution trace.** The solid startup path leads to Screen1, global declarations initialize as each screen loads, and the Ready for events oval introduces dashed branches to handlers and procedure definitions. A screen’s Initialize event is still represented as an event, not an invented polling loop. Solid arrows within each handler, decisions with TRUE/FALSE labels, and loop returns represent source control flow. Other screens are connected as When opened references; a screen-opening action is not a simulated cross-screen execution trace. Procedures run only when called. Component extensions, less common control blocks, asynchronous behavior, and other advanced features may require manual review; unsupported nested logic is explicitly flagged rather than represented as a completed flowchart.
+**One connected application tree, not a sequential execution trace.** The solid startup path leads to Screen1, global declarations initialize as each screen loads, and the Ready for events terminator introduces dashed branches to handlers and procedure definitions. A screen’s Initialize event is still represented as an event, not an invented polling loop. Solid arrows within each handler, decisions with TRUE/FALSE labels, and loop returns represent source control flow. Other screens are connected as When opened references; a screen-opening action is not a simulated cross-screen execution trace. Procedures run only when called. Component extensions, less common control blocks, asynchronous behavior, and other advanced features may require manual review; unsupported nested logic is explicitly flagged rather than represented as a completed flowchart.
 
 App Inventor archive limits: 50 MB file, up to 32 Blocks workspaces, 2 MB per workspace and 8 MB total uncompressed Blocks text. Standard stored and DEFLATE ZIP entries are supported. Compressed projects require a current browser with raw DEFLATE decompression support. Encrypted or ZIP64 archives are not supported. Check literal values and comments for credentials or other private data before sharing exported diagrams.
 

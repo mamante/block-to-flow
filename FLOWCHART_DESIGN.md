@@ -18,9 +18,9 @@ The historical ANSI X3.5-1970 publication, adopted in 1973 as FIPS PUB 24, provi
 
 ## Symbol meanings
 
-- **Oval:** start/end, screen loading and readiness, event entry/handler completion, or procedure entry/return. The classroom tool retains ovals, an established modern convention, rather than enforcing the historical stadium proportions.
+- **Rounded rectangle (terminator):** start/end, screen loading and readiness, event entry/handler completion, or procedure entry/return. Moderately rounded corners distinguish terminators from square-corner process rectangles; matching on-page connectors remain circles.
 - **Rectangle:** calculation, assignment, ordinary action, or other processing.
-- **Diamond:** a test that selects a path, including loop continuation. Explicit branches carry TRUE/FALSE or Yes/No labels; a literal endless loop does not invent a false exit. The compact V5 listener diamonds are a conceptual classroom depiction; Technical view uses event entry ovals.
+- **Diamond:** a test that selects a path, including loop continuation. Explicit branches carry TRUE/FALSE or Yes/No labels; a literal endless loop does not invent a false exit. The compact V5 listener diamonds are a conceptual classroom depiction; Technical view uses event entry terminators.
 - **Parallelogram:** recognized input or output, including Python input/print and VEX print.
 - **Predefined-process rectangle:** recognizable local function or procedure reference. Named procedure bodies are separately labeled sections on the same canvas. A dashed CALL link is a reference, not simulated execution; omit it when it would obscure the actual flow.
 - **Preparation hexagon:** initialization/setup, including a clearly marked conceptual iteration step in Technical view. Do not fabricate source statements or claim implicit steps were explicitly coded.
@@ -31,7 +31,7 @@ The purpose of color is emphasis, not a separate symbol language. Red loop-retur
 
 ## App Inventor application tree
 
-Show one App start root, one screen-loading and initialization chain per screen, and a Ready for events oval within each screen scope. Connect Screen1 with a solid startup flowline; use dashed When opened references for other screens. Use dashed scope rails to event entry ovals and labeled Reference branches to procedures. These rails express availability, not decisions, chronological ordering, polling, or actual procedure calls. The Initialize handler remains an event entry. Solid flowlines inside each handler or procedure show its own control flow; actual decisions and loops retain the same notation as other platforms. The tree may wrap into rows for large projects, with continuous dashed rails connecting all rows.
+Show one App start root, one screen-loading and initialization chain per screen, and a Ready for events terminator within each screen scope. Connect Screen1 with a solid startup flowline; use dashed When opened references for other screens. Use dashed scope rails to event entry terminators and labeled Reference branches to procedures. These rails express availability, not decisions, chronological ordering, polling, or actual procedure calls. The Initialize handler remains an event entry. Solid flowlines inside each handler or procedure show its own control flow; actual decisions and loops retain the same notation as other platforms. The tree may wrap into rows for large projects, with continuous dashed rails connecting all rows.
 
 ## Layout acceptance principles
 

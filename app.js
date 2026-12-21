@@ -167,7 +167,8 @@ function shape(n,selectedFlag=false){
  let base;
  if(n.kind==='decision')base='<polygon points="'+(x+w/2)+','+y+' '+(x+w)+','+(y+h/2)+' '+(x+w/2)+','+(y+h)+' '+x+','+(y+h/2)+'"'+at+'/>';
  else if(n.kind==='preparation'){const d=w*.16;base='<polygon points="'+(x+d)+','+y+' '+(x+w-d)+','+y+' '+(x+w)+','+(y+h/2)+' '+(x+w-d)+','+(y+h)+' '+(x+d)+','+(y+h)+' '+x+','+(y+h/2)+'"'+at+'/>';}
- else if(n.kind==='terminal'||n.kind==='connector'){base='<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'"'+at+'/>';}
+ else if(n.kind==='terminal'){const rx=Math.min(w,h)*E.TERMINAL_ROUNDING;base='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'"'+at+'/>';}
+ else if(n.kind==='connector'){base='<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'"'+at+'/>';}
  else if(n.kind==='io'){const d=20;base='<polygon points="'+(x+d)+','+y+' '+(x+w)+','+y+' '+(x+w-d)+','+(y+h)+' '+x+','+(y+h)+'"'+at+'/>'}
  else {const rx=n.kind==='unknown'?3:0;base='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'"'+at+'/>';if(n.kind==='function')base+='<path d="M'+(x+12)+' '+y+' V'+(y+h)+' M'+(x+w-12)+' '+y+' V'+(y+h)+'" stroke="'+p.stroke+'" stroke-width="1.5"/>'}
  const {lines,size:fs,lineH}=E.textLayout(n);

@@ -32,4 +32,14 @@ assert(v5.groups.every(group=>v5.nodes.find(n=>n.id===group.start).kind==='termi
 assert(!v5.edges.some(e=>e.style==='listener'));Q.improve(v5);assert.equal(v5.quality.total,0);
 const raw=new TextDecoder().decode(P.build([branch],{mono:true}));assert(raw.includes('flowChartPreparation'));assert(raw.includes('Flow merge'));assert(!raw.includes('ppt/slides/slide2.xml'));
 const pairRaw=new TextDecoder().decode(P.build([long],{mono:true}));assert(pairRaw.includes('connector: A'));assert(pairRaw.includes('prst="ellipse"'));
+// Native adjustable roundRect geometry, with cardinal connector ports. Matching
+// on-page circles retain their eight-site ellipse attachment indices.
+const roundRaw=new TextDecoder().decode(P.build([g],{mono:true}));
+const terminalShapes=[...roundRaw.matchAll(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*?<\/p:sp>/g)].map(m=>m[0]).filter(x=>x.includes('name="terminal: '));
+assert.equal(terminalShapes.length,3);
+assert(terminalShapes.every(x=>x.includes('prst="roundRect"')&&x.includes('name="adj" fmla="val 18000"')));
+assert(roundRaw.includes('<a:stCxn id="2" idx="2"/>'));
+assert(roundRaw.includes('<a:endCxn id="4" idx="0"/>'));
+assert(pairRaw.includes('<a:stCxn id="5" idx="4"/>')||pairRaw.includes('<a:stCxn id="4" idx="4"/>'));
+assert(!terminalShapes.some(x=>x.includes('prst="ellipse"')));
 console.log('Diagram quality: obstacle routing, port preservation, manual moves, layout checks, preparation shapes, merge marks, paired connectors and editable PPTX passed.');

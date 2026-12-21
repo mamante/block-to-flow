@@ -99,6 +99,8 @@ function parseWorkspace(tree,data={}){
  return {scripts,warnings:[...warning],version:data.fileFormat||'',devices:data.robotConfig?.map(x=>x.name)||[]};
 }
 const W=290,GAP=38, joinGap=32;
+// Shared terminator corner radius as a fraction of the shorter side.
+const TERMINAL_ROUNDING=.18;
 function wrap(text,max=32){const lines=[];for(const p of String(text).split('\n')){let line='';for(let w of p.split(/\s+/)){while(w.length>max){if(line){lines.push(line);line=''}lines.push(w.slice(0,max));w=w.slice(max)}if(!w)continue;if(line&&line.length+w.length+1>max){lines.push(line);line=w}else line+=(line?' ':'')+w}lines.push(line)}return lines}
 // Shared, conservative text metrics for native shapes and SVG. These are not
 // font rasterization; they allow predictable fitting without external fonts.
@@ -405,6 +407,6 @@ function palette(kind,mono=false){
 }
 function labelPos(g,e){if(e.labelPosition)return e.labelPosition;let p=points(g,e);if(p.length<2)return p[0];const a=p[0],b=p[1];return {x:(a.x+b.x)/2+(a.x===b.x?40:0),y:(a.y+b.y)/2-9}}
 function resize(g){g.width=Math.max(g.width,...g.nodes.map(n=>n.x+n.w+40));g.height=Math.max(g.height,...g.nodes.map(n=>n.y+n.h+40));}
-const api={read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
+const api={TERMINAL_ROUNDING,read,parseWorkspace,layout,overview,classroomSeq,wrap,resolve,points,displayPoints,arrowEnd,palette,nodePalette,edgeColor,labelPos,resize,human,shapeMetrics,textLayout,textWidth};
 if(typeof module!=='undefined')module.exports=api;else root.FlowEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

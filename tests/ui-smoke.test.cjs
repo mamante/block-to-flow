@@ -68,6 +68,15 @@ assert(ids.get('chart').innerHTML.includes('stroke-dasharray'));assert(ids.get('
     assert.equal(ids.get('legendListenerText').textContent,'Screen / event / reference link');
     assert(ids.get('scriptDescription').textContent.includes('One application tree'));
    }
+   // Every platform and view must use a rounded rectangle for terminals only.
+   const svg=ids.get('chart').innerHTML;
+   for(const n of g.nodes.filter(n=>['terminal','connector'].includes(n.kind))){
+    const rendered=svg.split('data-node="'+n.id+'"')[1]?.split('</g>')[0]||'';
+    if(n.kind==='terminal'){
+     assert(rendered.includes('<rect ')&&rendered.includes('rx="'+Math.min(n.w,n.h)*E.TERMINAL_ROUNDING+'"'),key+' rounded terminal');
+     assert(!rendered.includes('<ellipse '),key+' no oval terminal');
+    }else assert(rendered.includes('<ellipse '),key+' circular matching connector');
+   }
    checked++;
   }}
  }
